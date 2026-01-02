@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'Tenisová nástěnka Ostra' %></title>
+  
+  <!-- PWA Meta Tags -->
+  <meta name="description" content="Aplikace pro správu úkolů, zpráv a plánovaných aktivit tenisového klubu Ostra">
+  <meta name="theme-color" content="#667eea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Nástěnka">
+  <meta name="mobile-web-app-capable" content="yes">
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="/manifest.json">
+  
+  <!-- iOS Icons -->
+  <link rel="apple-touch-icon" href="/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="72x72" href="/icon-72x72.png">
+  <link rel="apple-touch-icon" sizes="96x96" href="/icon-96x96.png">
+  <link rel="apple-touch-icon" sizes="128x128" href="/icon-128x128.png">
+  <link rel="apple-touch-icon" sizes="144x144" href="/icon-144x144.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192x192.png">
+  <link rel="apple-touch-icon" sizes="384x384" href="/icon-384x384.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="/icon-512x512.png">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" sizes="32x32" href="/icon-72x72.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/icon-72x72.png">
+  
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎾 Tenisová nástěnka Ostra</h1>
+      <p class="subtitle">Správa úkolů a organizace tenisového klubu</p>
+      <nav class="main-nav">
+        <a href="/" class="nav-link <%= typeof activeFilter === 'undefined' ? 'active' : '' %>">Všechny úkoly</a>
+        <a href="/filter/Trenér" class="nav-link <%= typeof activeFilter !== 'undefined' && activeFilter === 'Trenér' ? 'active' : '' %>">Trenér</a>
+        <a href="/filter/Recepce" class="nav-link <%= typeof activeFilter !== 'undefined' && activeFilter === 'Recepce' ? 'active' : '' %>">Recepce</a>
+        <a href="/filter/Správce" class="nav-link <%= typeof activeFilter !== 'undefined' && activeFilter === 'Správce' ? 'active' : '' %>">Správce</a>
+        <a href="/filter/Úklid" class="nav-link <%= typeof activeFilter !== 'undefined' && activeFilter === 'Úklid' ? 'active' : '' %>">Úklid</a>
+      </nav>
+    </header>
+
+    <main>
+      <%- body %>
+    </main>
+
+    <footer>
+      <p>Tenisový klub Ostra • © 2025</p>
+    </footer>
+  </div>
+
+  <script>
+    // Potvrzení před smazáním
+    document.addEventListener('DOMContentLoaded', () => {
+      const deleteForms = document.querySelectorAll('.delete-form');
+      deleteForms.forEach(form => {
+        form.addEventListener('submit', (e) => {
+          if (!confirm('Opravdu chcete smazat tento úkol?')) {
+            e.preventDefault();
+          }
+        });
+      });
+    });
+
+    // PWA - Registrace Service Workeru
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js')
+          .then((registration) => {
+            console.log('✅ PWA: Service Worker registrován:', registration.scope);
+            
+            // Kontrola aktualizací
+            registration.addEventListener('updatefound', () => {
+              const newWorker = registration.installing;
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  // Nová verze je k dispozici
+                  if (confirm('Je k dispozici nová verze aplikace. Načíst?')) {
+                    window.location.reload();
+                  }
+                }
+              });
+            });
+          })
+          .catch((error) => {
+            console.error('❌ PWA: Chyba při registraci Service Workeru:', error);
+          });
+      });
+    }
+
+    // PWA - Detekce instalace aplikace
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      // Zabránit automatickému zobrazení banneru
+      e.preventDefault();
+      deferredPrompt = e;
+      
+      // Zobrazit vlastní tlačítko pro instalaci (volitelné)
+      const installBtn = document.getElementById('install-btn');
+      if (installBtn) {
+        installBtn.style.display = 'block';
+        installBtn.addEventListener('click', () => {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+              console.log('✅ PWA: Uživatel přijal instalaci');
+            } else {
+              console.log('❌ PWA: Uživatel odmítl instalaci');
+            }
+            deferredPrompt = null;
+          });
+        });
+      }
+    });
+
+    // PWA - Detekce, zda je aplikace již nainstalována
+    window.addEventListener('appinstalled', () => {
+      console.log('🎉 PWA: Aplikace byla nainstalována!');
+      const installBtn = document.getElementById('install-btn');
+      if (installBtn) {
+        installBtn.style.display = 'none';
+      }
+    });
+
+    // PWA - Zobrazit notifikaci při offline režimu
+    window.addEventListener('online', () => {
+      console.log('✅ Připojeno k internetu');
+    });
+
+    window.addEventListener('offline', () => {
+      console.log('⚠️ Offline režim aktivní');
+    });
+  </script>
+</body>
+</html>

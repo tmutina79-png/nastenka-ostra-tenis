@@ -1,0 +1,8 @@
+🎾 Nástěnka běží na http://localhost:3000
+✓ Databáze připojena
+✓ Tabulka tasks je připravena
+✓ Tabulka task_edits je připravena
+✓ Tabulka task_responses je připravena
+✓ Tabulka messages je připravena
+✓ Tabulka message_comments je připravena
+✓ Tabulka planned_activities je připravena

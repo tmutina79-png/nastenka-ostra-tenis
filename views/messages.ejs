@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vzkazník - SC Ostra tenis</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">🎾 SC Ostra tenis</h1>
+        <p class="logo-subtitle">Sportovní centrum</p>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/tasks" class="nav-item">
+          <span class="nav-icon">✅</span>
+          <span class="nav-text">Úkoly</span>
+        </a>
+        <a href="/messages" class="nav-item active">
+          <span class="nav-icon">💬</span>
+          <span class="nav-text">Vzkazník</span>
+        </a>
+        <a href="/planner" class="nav-item">
+          <span class="nav-icon">📅</span>
+          <span class="nav-text">Plánovač</span>
+        </a>
+        <div class="nav-divider"></div>
+        <a href="/filter/Vedení" class="nav-item">
+          <span class="nav-icon">👔</span>
+          <span class="nav-text">Vedení</span>
+        </a>
+        <a href="/filter/Trenér" class="nav-item">
+          <span class="nav-icon">🎓</span>
+          <span class="nav-text">Trenér</span>
+        </a>
+        <a href="/filter/Recepce" class="nav-item">
+          <span class="nav-icon">📞</span>
+          <span class="nav-text">Recepce</span>
+        </a>
+        <a href="/filter/Správce" class="nav-item">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">Správce</span>
+        </a>
+        <a href="/filter/Úklid" class="nav-item">
+          <span class="nav-icon">🧹</span>
+          <span class="nav-text">Úklid</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="current-date"><%= new Date().toLocaleDateString('cs-CZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h2 class="page-title">💬 Vzkazník</h2>
+        </div>
+        <div class="top-bar-right">
+          <button class="btn-primary-compact" onclick="toggleNewMessageForm()">
+            ➕ Nový vzkaz
+          </button>
+          <button class="btn-icon" onclick="window.location.href='/'" title="Zpět na přehled">
+            🏠
+          </button>
+        </div>
+      </header>
+
+      <div class="content-wrapper">
+        <%
+          const activeMessages = messages.filter(m => m.status === 'active');
+          const resolvedMessages = messages.filter(m => m.status === 'resolved');
+        %>
+
+        <!-- Aktivní vzkazy -->
+        <section class="section">
+          <div class="section-header">
+            <h3 class="section-title">📬 Aktivní vzkazy (<%= activeMessages.length %>)</h3>
+          </div>
+
+          <% if (activeMessages.length === 0) { %>
+            <div class="empty-state">
+              <div class="empty-icon">✅</div>
+              <p class="empty-text">Žádné aktivní vzkazy. Vše vyřízeno!</p>
+            </div>
+          <% } else { %>
+            <div class="messages-list">
+              <% activeMessages.forEach(msg => { %>
+                <div class="message-card">
+                  <div class="message-header">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                      <div class="message-author">
+                        <span class="author-icon">👤</span>
+                        <strong><%= msg.author %></strong>
+                      </div>
+                      <% if (msg.assigned_to) { %>
+                        <span style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 600;">
+                          → <%= msg.assigned_to %>
+                        </span>
+                      <% } %>
+                    </div>
+                    <div class="message-date">
+                      <%= new Date(msg.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %>
+                    </div>
+                  </div>
+                  
+                  <div class="message-content">
+                    <%= msg.content %>
+                  </div>
+
+                  <div class="message-footer">
+                    <div class="message-stats">
+                      <% if (msg.comment_count > 0) { %>
+                        <span class="stat-badge">💬 <%= msg.comment_count %></span>
+                      <% } %>
+                    </div>
+                    <div class="message-actions">
+                      <a href="/messages/<%= msg.id %>" class="btn btn-small btn-secondary">📖 Detail</a>
+                    </div>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          <% } %>
+        </section>
+
+        <!-- Vyřízené vzkazy -->
+        <% if (resolvedMessages.length > 0) { %>
+          <section class="section">
+            <div class="section-header">
+              <h3 class="section-title">✅ Vyřízené vzkazy (<%= resolvedMessages.length %>)</h3>
+            </div>
+
+            <div class="messages-list">
+              <% resolvedMessages.forEach(msg => { %>
+                <div class="message-card message-resolved">
+                  <div class="message-header">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                      <div class="message-author">
+                        <span class="author-icon">👤</span>
+                        <strong><%= msg.author %></strong>
+                      </div>
+                      <% if (msg.assigned_to) { %>
+                        <span style="background: #9ca3af; color: white; padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 600;">
+                          → <%= msg.assigned_to %>
+                        </span>
+                      <% } %>
+                    </div>
+                    <div class="message-date">
+                      <%= new Date(msg.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %>
+                    </div>
+                  </div>
+                  
+                  <div class="message-content">
+                    <%= msg.content %>
+                  </div>
+
+                  <div class="message-footer">
+                    <div class="message-stats">
+                      <span class="stat-badge stat-success">✅ Vyřízeno: <%= msg.resolved_by %></span>
+                      <% if (msg.comment_count > 0) { %>
+                        <span class="stat-badge">💬 <%= msg.comment_count %></span>
+                      <% } %>
+                    </div>
+                    <div class="message-actions">
+                      <a href="/messages/<%= msg.id %>" class="btn btn-small btn-secondary">📖 Detail</a>
+                    </div>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </section>
+        <% } %>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal pro nový vzkaz -->
+  <div id="newMessageModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>💬 Nový vzkaz</h3>
+        <button class="modal-close" onclick="toggleNewMessageForm()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/messages/add" method="POST">
+          <div class="form-group">
+            <label for="content">Obsah vzkazu *</label>
+            <textarea 
+              name="content" 
+              id="content" 
+              rows="5" 
+              class="input-full"
+              placeholder="Napište, co je potřeba udělat, co se stalo, nebo na co upozornit..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="author">Vaše jméno *</label>
+            <input 
+              type="text" 
+              name="author" 
+              id="author" 
+              class="input-full"
+              placeholder="Vaše jméno (povinné)"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="assigned_to">Komu</label>
+            <select name="assigned_to" id="assigned_to" class="input-full">
+              <option value="">-- Vyberte příjemce --</option>
+              <option value="Vedení">👔 Vedení</option>
+              <option value="Trenér">🎓 Trenér</option>
+              <option value="Recepce">📞 Recepce</option>
+              <option value="Správce">⚙️ Správce</option>
+              <option value="Úklid">🧹 Úklid</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">📝 Přidat vzkaz</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleNewMessageForm() {
+      const modal = document.getElementById('newMessageModal');
+      if (modal.style.display === 'none') {
+        modal.style.display = 'flex';
+      } else {
+        modal.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>

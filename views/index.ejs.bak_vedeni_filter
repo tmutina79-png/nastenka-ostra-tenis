@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tenisová nástěnka Ostra</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">🎾 SC Ostra tenis</h1>
+        <p class="logo-subtitle">Sportovní centrum</p>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item <%= typeof activeFilter === 'undefined' ? 'active' : '' %>">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/tasks" class="nav-item">
+          <span class="nav-icon">✅</span>
+          <span class="nav-text">Úkoly</span>
+        </a>
+        <a href="/messages" class="nav-item">
+          <span class="nav-icon">💬</span>
+          <span class="nav-text">Zprávy</span>
+        </a>
+        <a href="/planner" class="nav-item">
+          <span class="nav-icon">📅</span>
+          <span class="nav-text">Plánovač</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/employee-board" class="dashboard-switch-btn">
+          👤 Přepnout na Zaměstnance
+        </a>
+        <p class="current-date"><%= new Date().toLocaleDateString('cs-CZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h2 class="page-title">
+            <% if (typeof activeFilter !== 'undefined') { %>
+              <%= activeFilter %> - Úkoly
+            <% } else { %>
+              Dashboard
+            <% } %>
+          </h2>
+        </div>
+        <div class="top-bar-right">
+          <div class="quick-actions-header">
+            <button class="quick-action-btn-header" onclick="toggleNewTaskForm()" title="Nový úkol">
+              <span class="quick-action-icon-header">➕</span>
+              <span class="quick-action-label-header">Nový úkol</span>
+            </button>
+            <button class="quick-action-btn-header" onclick="toggleNewMessageForm()" title="Nová zpráva">
+              <span class="quick-action-icon-header">💬</span>
+              <span class="quick-action-label-header">Nová zpráva</span>
+            </button>
+            <button class="quick-action-btn-header" onclick="toggleNewActivityForm()" title="Nová aktivita">
+              <span class="quick-action-icon-header">📅</span>
+              <span class="quick-action-label-header">Aktivita</span>
+            </button>
+          </div>
+          <button class="btn-icon" id="notificationBtn" onclick="toggleNotifications()" title="Oznámení">
+            🔔 <span class="badge-count" id="notificationCount">0</span>
+          </button>
+        </div>
+      </header>
+
+      <%
+        const today = new Date().toISOString().split('T')[0];
+        const openTasks = tasks.filter(t => t.status === 'open');
+        const doneTasks = tasks.filter(t => t.status === 'done');
+        const deletedTasks = tasks.filter(t => t.status === 'deleted');
+        const overdueTasks = openTasks.filter(t => t.due_date && t.due_date < today);
+        const todayTasks = openTasks.filter(t => t.due_date && t.due_date === today);
+        
+        const allMessages = typeof messages !== 'undefined' ? messages : [];
+        const activeMessages = allMessages.filter(m => m.status === 'active');
+        const resolvedMessages = allMessages.filter(m => m.status === 'resolved');
+        const deletedMessages = allMessages.filter(m => m.status === 'deleted');
+        
+        // Aktivity - allActivities pro počet, upcomingActivities pro zobrazení
+        const plannedActivities = typeof allActivities !== 'undefined' ? allActivities : [];
+        const activitiesForDisplay = typeof upcomingActivities !== 'undefined' ? upcomingActivities : [];
+      %>
+
+      <!-- Stats Cards - Rozšířené -->
+      <div class="stats-grid-extended">
+        <div class="stat-card stat-primary" style="position: relative; cursor: pointer;" onclick="if (typeof newTasksCount !== 'undefined' && newTasksCount > 0) { showNewTasks(); }">
+          <div class="stat-icon">📝</div>
+          <div class="stat-content">
+            <h3 class="stat-number">
+              <%= openTasks.length %>
+            </h3>
+            <p class="stat-label">Aktivní úkoly</p>
+          </div>
+          <% if (typeof newTasksCount !== 'undefined' && newTasksCount > 0) { %>
+            <span id="newTasksBadge" class="new-badge" onclick="event.stopPropagation(); showNewTasks()" style="position: absolute; top: 10px; right: 10px; cursor: pointer; background: #ef4444; color: white; font-size: 0.7rem; padding: 3px 7px; border-radius: 10px; font-weight: 700; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">+<%= newTasksCount %></span>
+          <% } %>
+        </div>
+        
+        <div class="stat-card stat-primary" style="position: relative; cursor: pointer;" onclick="if (typeof newMessagesCount !== 'undefined' && newMessagesCount > 0) { showNewMessages(); }">
+          <div class="stat-icon">📝</div>
+          <div class="stat-content">
+            <h3 class="stat-number">
+              <%= typeof messages !== 'undefined' ? messages.filter(m => m.status === 'active').length : 0 %>
+            </h3>
+            <p class="stat-label">Zprávy</p>
+          </div>
+          <% if (typeof newMessagesCount !== 'undefined' && newMessagesCount > 0) { %>
+            <span id="newMessagesBadge" class="new-badge" onclick="event.stopPropagation(); showNewMessages()" style="position: absolute; top: 10px; right: 10px; cursor: pointer; background: #ef4444; color: white; font-size: 0.7rem; padding: 3px 7px; border-radius: 10px; font-weight: 700; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">+<%= newMessagesCount %></span>
+          <% } %>
+        </div>
+        
+        <div class="stat-card stat-info">
+          <div class="stat-icon">📅</div>
+          <div class="stat-content">
+            <h3 class="stat-number"><%= plannedActivities.length %></h3>
+            <p class="stat-label">Plánované aktivity</p>
+          </div>
+        </div>
+        
+        <div class="stat-card stat-danger">
+          <div class="stat-icon">⚠️</div>
+          <div class="stat-content">
+            <h3 class="stat-number"><%= overdueTasks.length %></h3>
+            <p class="stat-label">Po termínu</p>
+          </div>
+        </div>
+
+        <div class="stat-card stat-success">
+          <div class="stat-icon">✅</div>
+          <div class="stat-content">
+            <h3 class="stat-number"><%= doneTasks.length %></h3>
+            <p class="stat-label">Dokončeno</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Professional Dashboard Grid -->
+      <div class="dashboard-grid">
+        
+        <!-- Sekce 1: Aktivní úkoly  -->
+        <div class="dashboard-section">
+          <div class="section-header-dash">
+            <h3 class="section-title-dash">📋 Aktivní úkoly</h3>
+            <span class="section-badge"><%= openTasks.length %></span>
+          </div>
+          <div class="dashboard-content">
+            <% if (openTasks.length === 0) { %>
+              <div class="empty-state-dash">
+                <span class="empty-icon-dash">✅</span>
+                <p>Žádné aktivní úkoly</p>
+              </div>
+            <% } else { %>
+              <div class="task-list-dash">
+                <% openTasks.slice(0, 3).forEach(task => { %>
+                  <% 
+                    const isOverdue = task.due_date && task.due_date < today;
+                    const isDueToday = task.due_date && task.due_date === today;
+                  %>
+                  <div class="task-item-dash <%= isOverdue ? 'task-overdue' : isDueToday ? 'task-today' : '' %>" onclick="openTaskDetail(<%= task.id %>)" style="cursor: pointer;">
+                    <div class="task-item-header">
+                      <h4 class="task-item-title"><%= task.title %></h4>
+                      <% if (task.assigned_to) { %>
+                        <span class="task-badge task-badge-<%= task.assigned_to.toLowerCase() %>">
+                          <%= task.assigned_to %>
+                        </span>
+                      <% } %>
+                    </div>
+                    <% if (task.description) { %>
+                      <p class="task-item-desc"><%= task.description.substring(0, 80) %><%= task.description.length > 80 ? '...' : '' %></p>
+                    <% } %>
+                    <div class="task-item-footer">
+                      <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                        <% if (task.created_by) { %>
+                          <span class="task-date" style="color: #6b7280; font-size: 0.8rem;">
+                            ✍️ <%= task.created_by %>
+                          </span>
+                        <% } %>
+                        <% if (task.created_at) { %>
+                          <span class="task-date">
+                            🕒 <%= new Date(task.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                          </span>
+                        <% } %>
+                        <% if (task.due_date) { %>
+                          <span class="task-date">
+                            📅 Termín: <%= new Date(task.due_date).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short' }) %>
+                          </span>
+                        <% } %>
+                      </div>
+                      <div class="task-actions-inline">
+                        <button onclick="event.stopPropagation(); openTaskResponseModal(<%= task.id %>)" class="btn-mini btn-mini-primary" title="Odpovědět" style="position: relative;" data-task-id="<%= task.id %>">
+                          💬
+                          <% if (task.unread_count > 0) { %>
+                            <span class="notification-badge" style="position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: bold; border: 2px solid white;"><%= task.unread_count %></span>
+                          <% } %>
+                        </button>
+                        <button onclick="event.stopPropagation(); openCompleteTaskDialog(<%= task.id %>)" class="btn-mini btn-mini-success" title="Dokončit">✓</button>
+                        <button onclick="event.stopPropagation(); openTaskEdit(<%= task.id %>)" class="btn-mini btn-mini-primary" title="Upravit">✎</button>
+                      </div>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+              <% if (openTasks.length > 3) { %>
+                <div class="section-footer-dash">
+                  <a href="/tasks" class="link-show-more">Zobrazit všech <%= openTasks.length %> úkolů →</a>
+                </div>
+              <% } %>
+            <% } %>
+          </div>
+        </div>
+
+        <!-- Sekce 1-1: Zprávy -->
+        <div class="dashboard-section">
+          <div class="section-header-dash">
+            <h3 class="section-title-dash">💬 Zprávy</h3>
+            <span class="section-badge"><%= typeof messages !== 'undefined' ? messages.filter(m => m.status === 'active').length : 0 %></span>
+          </div>
+          <div class="dashboard-content">
+            <% if (activeMessages.length === 0) { %>
+              <div class="empty-state-dash">
+                <span class="empty-icon-dash">✅</span>
+                <p>Žádné aktivní zprávy</p>
+              </div>
+            <% } else { %>
+              <div class="task-list-dash">
+                <% activeMessages.slice(0, 3).forEach(message => { %>
+                  <div class="task-item-dash" onclick="openMessageDetail(<%= message.id %>)" style="cursor: pointer;">
+                    <div class="task-item-header">
+                      <h4 class="task-item-title"><%= message.title ? message.title.substring(0, 60) : '' %><%= message.title && message.title.length > 60 ? "..." : "" %></h4>
+                      <% if (message.assigned_to) { %>
+                        <span class="task-badge task-badge-<%= message.assigned_to.toLowerCase() %>">
+                          <%= message.assigned_to %>
+                        </span>
+                      <% } %>
+                    </div>
+                    <% if (message.description) { %>
+                      <p class="task-item-desc"><%= message.description.substring(0, 100) %><%= message.description.length > 100 ? '...' : '' %></p>
+                    <% } %>
+                    <div class="task-item-footer">
+                      <div style="display: flex; flex-direction: column; gap: 4px; flex: 1;">
+                        <% if (message.author) { %>
+                          <span class="task-date" style="color: #6b7280; font-size: 0.8rem;">
+                            ✍️ <%= message.author %>
+                          </span>
+                        <% } %>
+                        <% if (message.created_at) { %>
+                          <span class="task-date">
+                            🕒 <%= new Date(message.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                          </span>
+                        <% } %>
+                      </div>
+                      <div class="task-actions-inline">
+                        <button onclick="event.stopPropagation(); openMessageDetail(<%= message.id %>)" class="btn-mini btn-mini-primary" title="Zpráva" style="position: relative;" data-message-id="<%= message.id %>">
+                          &#128172;
+                          <% if (message.unconfirmed_count > 0) { %>
+                            <span class="notification-badge" style="position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: bold; border: 2px solid white;"><%= message.unconfirmed_count %></span>
+                          <% } %>
+                        </button>
+                        <button onclick="event.stopPropagation(); resolveMessage(<%= message.id %>)" class="btn-mini btn-mini-success" title="Vyřešit">✓</button>
+                        <button onclick="event.stopPropagation(); convertMessageToTask(<%= message.id %>)" class="btn-mini btn-mini-warning" title="Převést na Úkol" style="background: #f59e0b;">&#128257;</button>
+                      </div>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+              <% if (activeMessages.length > 3) { %>
+                <div class="section-footer-dash">
+                  <a href="/messages" class="link-show-more">Zobrazit všech <%= activeMessages.length %> zpráv →</a>
+                </div>
+              <% } %>
+            <% } %>
+          </div>
+        </div>
+
+        <!-- Sekce 3: Plánovač -->
+        <div class="dashboard-section">
+          <div class="section-header-dash">
+            <h3 class="section-title-dash">📅 Plánovač aktivit</h3>
+            <div class="section-header-right">
+              <span class="section-badge section-badge-info"><%= plannedActivities.length %></span>
+            </div>
+          </div>
+          <div class="dashboard-content">
+            <% if (activitiesForDisplay.length === 0) { %>
+              <div class="empty-state-dash">
+                <span class="empty-icon-dash">📅</span>
+                <p>Žádné aktivity do 14 dnů</p>
+              </div>
+            <% } else { %>
+              <div class="activities-list-dash">
+                <% activitiesForDisplay.slice(0, 3).forEach(activity => { %>
+                  <% 
+                    const activityDate = new Date(activity.planned_date);
+                    const todayDate = new Date(today);
+                    const diffDays = Math.ceil((activityDate - todayDate) / (1000 * 60 * 60 * 24));
+                    const isPast = diffDays < 0;
+                    const isToday = diffDays === 0;
+                    const isSoon = diffDays >= 0 && diffDays <= 7;
+                    const isThisMonth = diffDays > 7 && diffDays <= 30;
+                  %>
+                  <div class="activity-item-dash <%= isSoon ? 'activity-soon' : '' %>" onclick="openActivityDetail(<%= activity.id %>)" style="cursor: pointer; position: relative;">
+                    <div class="activity-item-header">
+                      <h4 class="activity-item-title">
+                        <%= activity.title || '' %>
+                        <% if (isPast) { %>
+                          <span style="color: #ef4444; font-size: 0.75rem; margin-left: 6px;">⚠️ Po termínu</span>
+                        <% } %>
+                      </h4>
+                      <span class="activity-date-badge <%= isSoon ? 'date-soon' : '' %>">
+                        <%= activityDate.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short' }) %>
+                      </span>
+                    </div>
+                    <% if (activity.description) { %>
+                      <p class="activity-item-desc"><%= activity.description.substring(0, 100) %><%= activity.description.length > 100 ? '...' : '' %></p>
+                    <% } %>
+                    <div class="activity-item-footer">
+                      <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <div>
+                          <% if (activity.assigned_to) { %>
+                            <span class="activity-assigned" style="display: block; margin-bottom: 4px;">✍️ <%= activity.assigned_to %></span>
+                          <% } %>
+                          <% if (diffDays === 0) { %>
+                            <span class="activity-timing activity-today">🔴 Dnes</span>
+                          <% } else if (diffDays === 1) { %>
+                            <span class="activity-timing activity-tomorrow">🟠 Zítra</span>
+                          <% } else if (isSoon) { %>
+                            <span class="activity-timing activity-week">🟡 Za <%= diffDays %> dní</span>
+                          <% } else if (isThisMonth) { %>
+                            <span class="activity-timing activity-month">🟢 Za <%= diffDays %> dní</span>
+                          <% } else { %>
+                            <span class="activity-timing">Za <%= diffDays %> dní</span>
+                          <% } %>
+                        </div>
+                        <% if (activity.created_at) { %>
+                          <span style="font-size: 0.75rem; color: #6b7280;">📅 Vytvořeno: <%= new Date(activity.created_at).toLocaleDateString('cs-CZ') %></span>
+                        <% } %>
+                      </div>
+                      <div style="display: flex; gap: 8px;">
+                        <button class="btn-planner-action" onclick="event.stopPropagation(); convertActivityToTask(<%= activity.id %>)" title="Převést na úkol" style="padding: 4px 10px; background: #3b82f6; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">📁</button>
+                        <button class="btn-planner-action" onclick="event.stopPropagation(); convertActivityToMessage(<%= activity.id %>)" title="Převést na zprávu" style="padding: 4px 10px; background: #10b981; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">💬</button>
+                      </div>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+
+        <!-- Prioritní upozornění -->
+        <% if (overdueTasks.length > 0) { %>
+          <div class="priority-alert-banner">
+            <div class="alert-content">
+              <span class="alert-icon">⚠️</span>
+              <strong>Pozor!</strong>
+              <span><%= overdueTasks.length %> <%= overdueTasks.length === 1 ? 'úkol je' : 'úkoly jsou' %> po termínu</span>
+            </div>
+          </div>
+        <% } %>
+
+      </div>
+
+      <!-- Skrytý formulář nového úkolu -->
+      <div id="newTaskFormModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>➕ Nový úkol</h3>
+            <button class="modal-close" onclick="toggleNewTaskForm()">✕</button>
+          </div>
+          <div class="modal-body">
+            <form action="/add" method="POST">
+              <div class="form-group">
+                <label for="title">Název úkolu *</label>
+                <input type="text" id="title" name="title" required placeholder="Co je potřeba udělat?" class="input-full">
+              </div>
+
+              <div class="form-group">
+                <label for="description">Popis</label>
+                <textarea id="description" name="description" rows="3" placeholder="Detaily úkolu..."></textarea>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="assigned_to">Přiřadit</label>
+                  <select id="assigned_to" name="assigned_to">
+                    <option value="">-- Vyberte --</option>
+                    <% if (typeof contacts !== 'undefined' && contacts) { %>
+                      <% contacts.forEach(contact => { %>
+                        <% if (contact.role === 'vedeni') { %>
+                          <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                        <% } %>
+                      <% }); %>
+                    <% } %>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="due_date">Termín</label>
+                  <input type="date" id="due_date" name="due_date">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="created_by">Vaše jméno</label>
+                <select id="created_by" name="created_by" required>
+                  <option value="">-- Vyberte vaše jméno --</option>
+                  <% if (typeof contacts !== 'undefined' && contacts) { %>
+                    <% contacts.filter(c => c.role === 'vedeni').forEach(contact => { %>
+                      <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                    <% }); %>
+                  <% } %>
+                </select>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">➕ Přidat úkol</button>
+                <button type="button" class="btn btn-secondary" onclick="toggleNewTaskForm()">Zrušit</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modal pro novou zprávu -->
+  <div id="newMessageModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>💬 Nová zpráva</h3>
+        <button class="modal-close" onclick="toggleNewMessageForm()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/messages/add" method="POST">
+          <div class="form-group">
+            <label for="message-title">Název zprávy *</label>
+            <input 
+              type="text" 
+              id="message-title" 
+              name="title" 
+              required 
+              placeholder="Co je potřeba sdělit?" 
+              class="input-full"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="message-content">Popis</label>
+            <textarea 
+              id="message-content"
+              name="description" 
+              rows="3" 
+              placeholder="Detaily zprávy..."
+            ></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="message-assigned">Určeno pro</label>
+              <select id="message-assigned" name="assigned_to">
+                <option value="">-- Vyberte --</option>
+                <% if (typeof contacts !== 'undefined' && contacts) { %>
+                  <% contacts.forEach(contact => { %>
+                    <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                  <% }); %>
+                <% } %>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="message-due-date">Termín řešení</label>
+              <input type="date" id="message-due-date" name="due_date">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="message-author">Vaše jméno</label>
+            <select 
+              id="message-author" 
+              name="created_by" 
+              required
+            >
+              <option value="">-- Vyberte vaše jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">� Přidat zprávu</button>
+            <button type="button" class="btn btn-secondary" onclick="toggleNewMessageForm()">Zrušit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro novou aktivitu -->
+  <div id="newActivityModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>📅 Nová aktivita</h3>
+        <button class="modal-close" onclick="toggleNewActivityForm()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/planner/add" method="POST">
+          <div class="form-group">
+            <label for="activity-title">Název aktivity *</label>
+            <input 
+              type="text" 
+              name="title" 
+              id="activity-title" 
+              class="input-full"
+              placeholder="Např.: Objednat antuku, Rekonstrukce šaten..."
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="activity-description">Popis</label>
+            <textarea 
+              name="description" 
+              id="activity-description" 
+              rows="3" 
+              class="input-full"
+              placeholder="Další detaily k aktivitě..."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="activity-planned_date">Plánované datum *</label>
+            <input 
+              type="date" 
+              name="planned_date" 
+              id="activity-planned_date" 
+              class="input-full"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="activity-assigned_to">Vaše jméno</label>
+            <select name="assigned_to" id="activity-assigned_to" class="input-full">
+              <option value="">-- Nepovinné --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">📅 Přidat aktivitu</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro detail úkolu -->
+  <!-- Modal pro odpověď na úkol -->
+  <div id="taskResponseModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 id="taskResponseModalTitle" style="margin: 0; color: #667eea;">⏱️ Timeline úkolu</h3>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button id="deleteTaskBtn" class="btn-delete-modal" onclick="deleteTask()" title="Odstranit úkol" style="background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.875rem; font-weight: 500; transition: all 0.2s;">
+            🗑️ Odstranit
+          </button>
+          <button class="modal-close" onclick="closeTaskResponseModal()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="taskResponseContent">
+          <!-- Zde se načte obsah úkolu -->
+        </div>
+        <form id="taskResponseForm" method="POST" style="margin: 0;">
+          <div class="form-group">
+            <label for="taskResponseText" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Vaše odpověď <span style="color: #ef4444;">*</span>
+            </label>
+            <textarea 
+              id="taskResponseText" 
+              name="response" 
+              rows="4"
+              placeholder="Napište svou odpověď k úkolu..."
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; font-family: inherit; resize: vertical;"
+            ></textarea>
+          </div>
+          
+          <div class="form-group">
+            <label for="taskResponseAddressedTo" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Komu
+            </label>
+            <select 
+              id="taskResponseAddressedTo" 
+              name="addressed_to" 
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte příjemce --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label for="taskResponseAuthor" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Vaše jméno <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="taskResponseAuthor" 
+              name="author" 
+              required 
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte vaše jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;">
+              💬 Odeslat odpověď
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeTaskResponseModal()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+        <!-- Historie úprav - zobrazí se pouze když je načtena -->
+        <div id="taskResponseEditsHistory" style="margin-top: 20px;">
+          <!-- Zde se dynamicky načte historie úprav -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro detail zprávy -->
+  <div id="messageDetailModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 id="messageDetailModalTitle" style="margin: 0; color: #667eea;">💬 Timeline zprávy</h3>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button id="deleteMessageBtn" class="btn-delete-modal" onclick="deleteMessageFromModal()" title="Odstranit zprávu" style="background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.875rem; font-weight: 500; transition: all 0.2s;">
+            🗑️ Odstranit
+          </button>
+          <button class="modal-close" onclick="closeMessageDetail()">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="messageDetailContent">
+          <!-- Zde se načte obsah zprávy -->
+        </div>
+        <form id="messageResponseForm" method="POST" style="margin: 0;">
+          <div class="form-group">
+            <label for="messageResponseText" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Vaše odpověď <span style="color: #ef4444;">*</span>
+            </label>
+            <textarea 
+              id="messageResponseText" 
+              name="response" 
+              rows="4"
+              placeholder="Napište svou odpověď..."
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; font-family: inherit; resize: vertical;"
+            ></textarea>
+          </div>
+          
+          <div class="form-group">
+            <label for="messageResponseAddressedTo" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Komu
+            </label>
+            <select 
+              id="messageResponseAddressedTo" 
+              name="addressed_to" 
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte příjemce --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label for="messageResponseAuthor" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Vaše jméno <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="messageResponseAuthor" 
+              name="author" 
+              required 
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte vaše jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;">
+              💬 Odeslat odpověď
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeMessageDetail()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+        <!-- Historie odpovědí - zobrazí se pouze když je načtena -->
+        <div id="messageResponsesHistory" style="margin-top: 20px;">
+          <!-- Zde se dynamicky načte historie odpovědí -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="taskDetailModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content modal-content-large">
+      <div class="modal-header">
+        <button class="modal-close" onclick="closeTaskDetail()">✕</button>
+      </div>
+      <div class="modal-body" id="taskDetailContent">
+        <!-- Obsah se načte dynamicky -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro editaci úkolu -->
+  <div id="taskEditModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button class="modal-close" onclick="closeTaskEdit()">✕</button>
+      </div>
+      <div class="modal-body" id="taskEditContent">
+        <!-- Obsah se načte dynamicky -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro dokončení úkolu -->
+  <div id="completeTaskModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #10b981;">✓ Označit úkol jako splněný</h3>
+        <button class="modal-close" onclick="closeCompleteTaskDialog()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="completeTaskForm" method="POST" style="margin: 0;">
+          <div class="form-group">
+            <label for="completedByName" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Kdo úkol vyřídil? <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="completedByName" 
+              name="completed_by" 
+              class="form-input" 
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+            <small style="color: #6b7280; display: block; margin-top: 6px;">
+              💡 Vyberte osobu, která úkol dokončila
+            </small>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-success" style="flex: 1;">
+              ✓ Potvrdit dokončení
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeCompleteTaskDialog()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro potvrzení odpovědi úkolu -->
+  <div id="confirmResponseModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #667eea;">✓ Potvrdit odpověď</h3>
+        <button class="modal-close" onclick="closeConfirmResponseDialog()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="confirmResponseForm" onsubmit="submitConfirmResponse(event)" style="margin: 0;">
+          <div class="form-group">
+            <label for="confirmedByName" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Kdo potvrzuje? <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="confirmedByName" 
+              name="confirmed_by" 
+              class="form-input" 
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+            <small style="color: #6b7280; display: block; margin-top: 6px;">
+              💡 Vyberte osobu, která odpověď potvrzuje
+            </small>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;">
+              ✓ Potvrdit
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeConfirmResponseDialog()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro potvrzení odpovědi zprávy -->
+  <div id="confirmMessageResponseModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #10b981;">✓ Potvrdit odpověď</h3>
+        <button class="modal-close" onclick="closeConfirmMessageResponseDialog()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="confirmMessageResponseForm" onsubmit="submitConfirmMessageResponse(event)" style="margin: 0;">
+          <div class="form-group">
+            <label for="messageConfirmedByName" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Kdo odpověď potvrdil? <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="messageConfirmedByName" 
+              name="confirmed_by" 
+              class="form-input" 
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+            <small style="color: #6b7280; display: block; margin-top: 6px;">
+              💡 Vyberte osobu, která odpověď potvrdila
+            </small>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-success" style="flex: 1;">
+              ✓ Potvrdit
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeConfirmMessageResponseDialog()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro vyřešení zprávy -->
+  <div id="resolveMessageModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #10b981;">✓ Označit zprávu jako vyřešenou</h3>
+        <button class="modal-close" onclick="closeResolveMessageDialog()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="resolveMessageForm" onsubmit="submitResolveMessage(event)" style="margin: 0;">
+          <div class="form-group">
+            <label for="resolvedByName" class="form-label" style="font-weight: 600; color: #374151; margin-bottom: 8px; display: block;">
+              Kdo zprávu vyřídil? <span style="color: #ef4444;">*</span>
+            </label>
+            <select 
+              id="resolvedByName" 
+              name="resolved_by" 
+              class="form-input" 
+              required
+              style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; background: white; cursor: pointer;"
+            >
+              <option value="">-- Vyberte jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+            <small style="color: #6b7280; display: block; margin-top: 6px;">
+              💡 Vyberte osobu, která zprávu vyřídila
+            </small>
+          </div>
+          
+          <div style="display: flex; gap: 10px; margin-top: 25px;">
+            <button type="submit" class="btn btn-success" style="flex: 1;">
+              ✓ Potvrdit dokončení
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeResolveMessageDialog()" style="flex: 1;">
+              Zrušit
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro nové úkoly -->
+  <div id="newTasksModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #ef4444;">🆕 Nové úkoly</h3>
+        <button class="modal-close" onclick="closeNewTasksModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="newTasksList" style="max-height: 500px; overflow-y: auto;">
+          <!-- Zde se načtou nové úkoly -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro nové zprávy -->
+  <div id="newMessagesModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #ef4444;">🆕 Nové zprávy</h3>
+        <button class="modal-close" onclick="closeNewMessagesModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="newMessagesList" style="max-height: 500px; overflow-y: auto;">
+          <!-- Zde se načtou nové zprávy -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro detail aktivity -->
+  <div id="activityDetailModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #667eea;">📅 Detail plánované aktivity</h3>
+        <button class="modal-close" onclick="closeActivityDetail()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="activityDetailContent">
+          <!-- Zde se načte obsah aktivity -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro oznámení -->
+  <div id="notificationsModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #667eea;">🔔 Důležitá oznámení</h3>
+        <button class="modal-close" onclick="closeNotifications()">✕</button>
+      </div>
+      <div class="modal-body">
+        <% if (overdueTasks.length === 0 && todayTasks.length === 0) { %>
+          <div style="text-align: center; padding: 40px 20px; color: #6b7280;">
+            <div style="font-size: 3rem; margin-bottom: 16px;">✅</div>
+            <p style="font-size: 1.1rem; font-weight: 600; margin: 0 0 8px 0;">Žádná urgentní oznámení</p>
+            <p style="font-size: 0.9rem; margin: 0;">Skvělá práce! Všechny úkoly jsou v pořádku.</p>
+          </div>
+        <% } else { %>
+          <% if (overdueTasks.length > 0) { %>
+            <div style="margin-bottom: 24px;">
+              <h4 style="color: #dc2626; margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.2rem;">⚠️</span> 
+                Úkoly po termínu 
+                <span style="background: #dc2626; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;"><%= overdueTasks.length %></span>
+              </h4>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <% overdueTasks.forEach(task => { %>
+                  <div onclick="openTaskDetail(<%= task.id %>); closeNotifications();" style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 12px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fef2f2'">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 4px;">
+                      <strong style="color: #991b1b; font-size: 0.95rem;"><%= task.title %></strong>
+                      <span style="color: #dc2626; font-size: 0.75rem; font-weight: 600;">
+                        <%= Math.floor((new Date() - new Date(task.due_date)) / (1000 * 60 * 60 * 24)) %> dní po termínu
+                      </span>
+                    </div>
+                    <% if (task.description) { %>
+                      <p style="margin: 6px 0 0 0; color: #7f1d1d; font-size: 0.85rem; line-height: 1.4;">
+                        <%= task.description.substring(0, 80) %><%= task.description.length > 80 ? '...' : '' %>
+                      </p>
+                    <% } %>
+                    <div style="margin-top: 6px; color: #991b1b; font-size: 0.8rem;">
+                      <%= task.assigned_to ? '👤 ' + task.assigned_to : '' %>
+                      <% if (task.due_date && task.assigned_to) { %> • <% } %>
+                      <%= task.due_date ? '📅 ' + new Date(task.due_date).toLocaleDateString('cs-CZ') : '' %>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            </div>
+          <% } %>
+          
+          <% if (todayTasks.length > 0) { %>
+            <div>
+              <h4 style="color: #ea580c; margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.2rem;">📅</span> 
+                Dnes na termínu 
+                <span style="background: #ea580c; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;"><%= todayTasks.length %></span>
+              </h4>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <% todayTasks.forEach(task => { %>
+                  <div onclick="openTaskDetail(<%= task.id %>); closeNotifications();" style="background: #fff7ed; border-left: 4px solid #ea580c; padding: 12px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#ffedd5'" onmouseout="this.style.background='#fff7ed'">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 4px;">
+                      <strong style="color: #9a3412; font-size: 0.95rem;"><%= task.title %></strong>
+                      <span style="color: #ea580c; font-size: 0.75rem; font-weight: 600;">DNES</span>
+                    </div>
+                    <% if (task.description) { %>
+                      <p style="margin: 6px 0 0 0; color: #7c2d12; font-size: 0.85rem; line-height: 1.4;">
+                        <%= task.description.substring(0, 80) %><%= task.description.length > 80 ? '...' : '' %>
+                      </p>
+                    <% } %>
+                    <div style="margin-top: 6px; color: #9a3412; font-size: 0.8rem;">
+                      <%= task.assigned_to ? '👤 ' + task.assigned_to : '' %>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            </div>
+          <% } %>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Toggle formuláře pro nový úkol (modal)
+    function toggleNewTaskForm() {
+      const modal = document.getElementById('newTaskFormModal');
+      if (modal.style.display === 'none' || !modal.style.display) {
+        modal.style.display = 'flex';
+        // Reset nadpisu
+        const modalHeader = modal.querySelector('.modal-header h3');
+        modalHeader.textContent = '➕ Nový úkol';
+      } else {
+        modal.style.display = 'none';
+        // Vyčistit formulář
+        const form = modal.querySelector('form');
+        form.reset();
+        // Reset nadpisu
+        const modalHeader = modal.querySelector('.modal-header h3');
+        modalHeader.textContent = '➕ Nový úkol';
+      }
+    }
+
+    // Toggle formuláře pro nový vzkaz (modal)
+    function toggleNewMessageForm() {
+      const modal = document.getElementById('newMessageModal');
+      if (modal.style.display === 'none' || !modal.style.display) {
+        modal.style.display = 'flex';
+      } else {
+        modal.style.display = 'none';
+      }
+    }
+
+    // Toggle formuláře pro novou aktivitu (modal)
+    function toggleNewActivityForm() {
+      const modal = document.getElementById('newActivityModal');
+      if (modal.style.display === 'none' || !modal.style.display) {
+        modal.style.display = 'flex';
+      } else {
+        modal.style.display = 'none';
+      }
+    }
+
+    // Zavření modalů kliknutím mimo
+    document.addEventListener('DOMContentLoaded', () => {
+      // Nastavit počet oznámení
+      const notificationCount = document.getElementById('notificationCount');
+      if (notificationCount) {
+        notificationCount.textContent = <%= overdueTasks.length + todayTasks.length %>;
+      }
+      
+      const taskModal = document.getElementById('newTaskFormModal');
+      const messageModal = document.getElementById('newMessageModal');
+      const activityModal = document.getElementById('newActivityModal');
+      const taskDetailModal = document.getElementById('taskDetailModal');
+      const taskEditModal = document.getElementById('taskEditModal');
+      const activityDetailModal = document.getElementById('activityDetailModal');
+      
+      taskModal.addEventListener('click', (e) => {
+        if (e.target === taskModal) {
+          toggleNewTaskForm();
+        }
+      });
+
+      messageModal.addEventListener('click', (e) => {
+        if (e.target === messageModal) {
+          toggleNewMessageForm();
+        }
+      });
+
+      activityModal.addEventListener('click', (e) => {
+        if (e.target === activityModal) {
+          toggleNewActivityForm();
+        }
+      });
+
+      if (activityDetailModal) {
+        activityDetailModal.addEventListener('click', (e) => {
+          if (e.target === activityDetailModal) {
+            closeActivityDetail();
+          }
+        });
+      }
+
+      if (taskDetailModal) {
+        taskDetailModal.addEventListener('click', (e) => {
+          if (e.target === taskDetailModal) {
+            closeTaskDetail();
+          }
+        });
+      }
+
+      if (taskEditModal) {
+        taskEditModal.addEventListener('click', (e) => {
+          if (e.target === taskEditModal) {
+            closeTaskEdit();
+          }
+        });
+      }
+    });
+
+    // Otevřít detail úkolu v modálu - přesměrovat na nový timeline modal
+    async function openTaskDetail(taskId) {
+      await openTaskResponseModal(taskId);
+    }
+
+    function closeTaskDetail() {
+      const modal = document.getElementById('taskDetailModal');
+      modal.style.display = 'none';
+    }
+
+    // Otevřít editaci úkolu v modálu
+    async function openTaskEdit(taskId) {
+      try {
+        const response = await fetch(`/task/${taskId}/json`);
+        const data = await response.json();
+        const task = data.task;
+        
+        const modal = document.getElementById('taskEditModal');
+        const content = document.getElementById('taskEditContent');
+        
+        // Format date
+        const dueDate = task.due_date ? task.due_date.split('T')[0] : '';
+        
+        let html = `
+          <h3>✏️ Upravit úkol</h3>
+          <form action="/edit/${taskId}" method="POST">
+            <div class="form-group">
+              <label>Název úkolu:</label>
+              <input type="text" name="title" value="${task.title}" required>
+            </div>
+            
+            <div class="form-group">
+              <label>Popis:</label>
+              <textarea name="description" rows="4">${task.description || ''}</textarea>
+            </div>
+            
+            <div class="form-group">
+              <label>Přiřadit komu:</label>
+              <select name="assigned_to">
+                <option value="">-- Nepřiřazeno --</option>
+                <option value="Tomáš" ${task.assigned_to === 'Tomáš' ? 'selected' : ''}>Tomáš</option>
+                <option value="Vendula" ${task.assigned_to === 'Vendula' ? 'selected' : ''}>Vendula</option>
+                <option value="Romana" ${task.assigned_to === 'Romana' ? 'selected' : ''}>Romana</option>
+                <option value="Richard" ${task.assigned_to === 'Richard' ? 'selected' : ''}>Richard</option>
+              </select>
+            </div>
+            
+            <div class="form-group">
+              <label>Termín splnění:</label>
+              <input type="date" name="due_date" value="${dueDate}">
+            </div>
+            
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">💾 Uložit změny</button>
+              <button type="button" class="btn btn-secondary" onclick="closeTaskEdit()">✕ Zrušit</button>
+            </div>
+          </form>
+        `;
+        
+        content.innerHTML = html;
+        modal.style.display = 'flex';
+      } catch (error) {
+        console.error('Chyba při načítání úkolu:', error);
+        alert('Nepodařilo se načíst úkol');
+      }
+    }
+
+    // Zavřít modal pro editaci
+    function closeTaskEdit() {
+      const modal = document.getElementById('taskEditModal');
+      modal.style.display = 'none';
+    }
+
+    // Otevřít odpověď na úkol
+    async function openTaskResponse(taskId) {
+      await openTaskResponseModal(taskId);
+    }
+
+    // Zavřít modal pro editaci
+    function closeTaskEdit() {
+      const modal = document.getElementById('taskEditModal');
+      modal.style.display = 'none';
+    }
+
+    // Funkce pro otevření modalu pro odpověď na úkol
+    let currentModalOpener = null;
+    let currentTaskId = null; // Globální proměnná pro aktuální taskId
+    let currentResponseId = null; // Globální proměnná pro potvrzování odpovědí
+
+    async function openTaskResponseModal(taskId) {
+      console.log('🔵 openTaskResponseModal called with taskId:', taskId);
+      currentModalOpener = 'openTaskResponseModal';
+      currentTaskId = taskId; // Uložit ID aktuálního úkolu
+      const modal = document.getElementById('taskResponseModal');
+      const contentDiv = document.getElementById('taskResponseContent');
+      const editsHistoryDiv = document.getElementById('taskResponseEditsHistory');
+      const form = document.getElementById('taskResponseForm');
+      const modalTitle = document.getElementById('taskResponseModalTitle');
+      
+      // Nastavit nadpis pro odpověď
+      if (modalTitle) {
+        modalTitle.textContent = '💬 Odpovědět na úkol';
+      }
+      
+      try {
+        // Načíst detail úkolu včetně historie úprav
+        const response = await fetch(`/tasks/${taskId}/data`);
+        const data = await response.json();
+        
+        if (data.task) {
+          const task = data.task;
+          const responses = data.responses || [];
+          const edits = data.edits || [];
+          
+          // Zobrazit základní info a diskuzi
+          contentDiv.innerHTML = `
+            <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea;">
+              <div style="margin-bottom: 12px;">
+                <strong style="color: #667eea; font-size: 1.1rem;">${task.title}</strong>
+              </div>
+              ${task.description ? `<p style="margin: 8px 0; color: #374151;">${task.description}</p>` : ''}
+              <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 0.875rem; color: #6b7280;">
+                ${task.assigned_to ? `<span>👤 ${task.assigned_to}</span>` : ''}
+                ${task.due_date ? `<span>📅 ${new Date(task.due_date).toLocaleDateString('cs-CZ')}</span>` : ''}
+              </div>
+            </div>
+            
+            ${responses.length > 0 ? `
+              <div style="border-top: 2px solid #e5e7eb; padding-top: 15px; margin-top: 15px;">
+                <h4 style="color: #667eea; margin-bottom: 12px; font-size: 0.95rem;">💬 Diskuze (${responses.length})</h4>
+                <div style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 8px;">
+                  ${responses.map(r => `
+                    <div style="background: #f8f9fa; border-left: 3px solid #667eea; padding: 10px 12px; border-radius: 4px;">
+                      <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px;">
+                        <div style="flex: 1;">
+                          <strong style="color: #374151; font-size: 0.875rem;">👤 ${r.author}</strong>
+                          ${r.addressed_to ? `<span style="color: #6b7280; font-size: 0.75rem;"> → ${r.addressed_to}</span>` : ''}
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                          <span style="color: #6b7280; font-size: 0.75rem;">
+                            ${new Date(r.created_at).toLocaleDateString('cs-CZ', { 
+                              day: 'numeric', 
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </span>
+                          ${r.confirmed_by ? `
+                            <span style="color: #10b981; font-size: 0.75rem; font-weight: 600;">✓ Potvrzeno</span>
+                          ` : `
+                            <button 
+                              onclick="confirmResponse(${r.id}, ${taskId})" 
+                              style="background: #667eea; color: white; border: none; padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; cursor: pointer; white-space: nowrap;"
+                              title="Potvrdit přečtení zprávy"
+                            >
+                              ✓ Potvrdit
+                            </button>
+                          `}
+                        </div>
+                      </div>
+                      <p style="margin: 0; color: #374151; font-size: 0.875rem;">${r.response_text}</p>
+                      ${r.confirmed_by ? `
+                        <div style="margin-top: 6px; color: #6b7280; font-size: 0.7rem; font-style: italic;">
+                          Potvrzeno: ${r.confirmed_by} (${new Date(r.confirmed_at).toLocaleDateString('cs-CZ', { 
+                            day: 'numeric', 
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })})
+                        </div>
+                      ` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          `;
+          
+          // Zobrazit historii úprav pod formulářem (zkrácená verze)
+          editsHistoryDiv.innerHTML = edits.length > 0 ? `
+            <div style="border-top: 2px solid #e5e7eb; padding-top: 15px;">
+              <h4 style="color: #667eea; margin-bottom: 12px; font-size: 0.95rem;">📜 Historie úprav (${edits.length})</h4>
+              <div style="max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 8px;">
+                ${edits.map(edit => `
+                  <div style="background: #fffbeb; border-left: 3px solid #f59e0b; padding: 8px 10px; border-radius: 4px; font-size: 0.85rem;">
+                    <strong style="color: #374151;">${edit.edited_by}</strong>
+                    <span style="color: #6b7280; font-size: 0.75rem; margin-left: 8px;">
+                      ${new Date(edit.edited_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : '';
+          
+          // Nastavit action formuláře
+          form.action = `/task/${taskId}/respond`;
+          
+          // Zobrazit modal
+          modal.style.display = 'flex';
+        }
+      } catch (error) {
+        console.error('❌ Chyba při načítání úkolu:', error);
+        alert('Nepodařilo se načíst úkol');
+      }
+    }
+
+    async function confirmResponse(responseId, taskId) {
+      // Uložit ID pro pozdější použití
+      currentResponseId = responseId;
+      currentTaskId = taskId;
+      
+      // Otevřít modal
+      document.getElementById('confirmResponseModal').style.display = 'flex';
+    }
+
+    function closeConfirmResponseDialog() {
+      document.getElementById('confirmResponseModal').style.display = 'none';
+      currentResponseId = null;
+      currentTaskId = null;
+    }
+
+    async function submitConfirmResponse(event) {
+      event.preventDefault();
+      
+      const confirmedBy = document.getElementById('confirmedByName').value;
+      
+      if (!confirmedBy || !currentResponseId) {
+        alert('Vyberte jméno');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/task/response/${currentResponseId}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed_by: confirmedBy })
+        });
+        
+        if (response.ok) {
+          closeConfirmResponseDialog();
+          updateNotificationBadge(currentTaskId);
+          await openTaskResponseModal(currentTaskId);
+        } else {
+          alert('Nepodařilo se potvrdit odpověď');
+        }
+      } catch (error) {
+        console.error('Chyba při potvrzování odpovědi:', error);
+        alert('Chyba při potvrzování odpovědi');
+      }
+    }
+
+    function updateNotificationBadge(taskId) {
+      const badges = document.querySelectorAll(`[data-task-id="${taskId}"] .notification-badge`);
+      badges.forEach(badge => {
+        const currentCount = parseInt(badge.textContent) || 0;
+        if (currentCount > 0) {
+          const newCount = currentCount - 1;
+          if (newCount === 0) {
+            badge.remove();
+          } else {
+            badge.textContent = newCount;
+          }
+        }
+      });
+    }
+
+    function updateMessageNotificationBadge(messageId) {
+      const badges = document.querySelectorAll(`[data-message-id="${messageId}"] .notification-badge`);
+      badges.forEach(badge => {
+        const currentCount = parseInt(badge.textContent) || 0;
+        if (currentCount > 0) {
+          const newCount = currentCount - 1;
+          if (newCount === 0) {
+            badge.remove();
+          } else {
+            badge.textContent = newCount;
+          }
+        }
+      });
+    }
+
+    // Funkce pro potvrzení odpovědi na zprávu
+    async function confirmMessageResponse(responseId, messageId) {
+      // Uložit ID pro pozdější použití
+      currentMessageResponseId = responseId;
+      currentMessageId = messageId;
+      
+      // Otevřít modal
+      document.getElementById('confirmMessageResponseModal').style.display = 'flex';
+    }
+
+    function closeConfirmMessageResponseDialog() {
+      document.getElementById('confirmMessageResponseModal').style.display = 'none';
+      currentMessageResponseId = null;
+    }
+
+    async function submitConfirmMessageResponse(event) {
+      event.preventDefault();
+      
+      const confirmedBy = document.getElementById('messageConfirmedByName').value;
+      
+      if (!confirmedBy || !currentMessageResponseId) {
+        alert('Vyberte jméno');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/messages/response/${currentMessageResponseId}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed_by: confirmedBy })
+        });
+        
+        if (response.ok) {
+          console.log('✅ Odpověď potvrzena');
+          closeConfirmMessageResponseDialog();
+          updateMessageNotificationBadge(currentMessageId);
+          await openMessageDetail(currentMessageId);
+        } else {
+          alert('Nepodařilo se potvrdit odpověď');
+        }
+      } catch (error) {
+        console.error('❌ Chyba při potvrzování odpovědi zprávy:', error);
+        alert('Chyba při potvrzování odpovědi');
+      }
+    }
+
+    function closeTaskResponseModal() {
+      document.getElementById('taskResponseModal').style.display = 'none';
+    }
+
+    // Funkce pro smazání úkolu
+    async function deleteTask() {
+      if (!currentTaskId) {
+        alert('Chyba: ID úkolu nebylo nalezeno');
+        return;
+      }
+
+      // Potvrzení před smazáním
+      if (!confirm('Opravdu chcete tento úkol přesunout do koše?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/soft-delete/${currentTaskId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (response.ok) {
+          // Zavřít modal
+          closeTaskResponseModal();
+          // Přesměrovat na hlavní stránku pro aktualizaci seznamu
+          window.location.href = '/';
+        } else {
+          alert('Chyba při přesouvání úkolu do koše');
+        }
+      } catch (error) {
+        console.error('Chyba při odstraňování úkolu:', error);
+        alert('Chyba při odstraňování úkolu');
+      }
+    }
+
+    function openCompleteTaskDialog(taskId) {
+      const modal = document.getElementById('completeTaskModal');
+      const form = document.getElementById('completeTaskForm');
+      form.action = `/done/${taskId}`;
+      document.getElementById('completedByName').value = '';
+      modal.style.display = 'flex';
+      setTimeout(() => document.getElementById('completedByName').focus(), 100);
+    }
+
+    function closeCompleteTaskDialog() {
+      document.getElementById('completeTaskModal').style.display = 'none';
+    }
+
+    function openTaskResponse(taskId) {
+      // Stará funkce - přesměrovat na nový modal
+      openTaskResponseModal(taskId);
+    }
+
+    // === FUNKCE PRO ZPRÁVY ===
+    let currentMessageId = null;
+    let currentMessageResponseId = null;
+    let currentResolveMessageId = null;
+
+    // Otevřít detail zprávy s možností odpovědí
+    async function openMessageDetail(messageId) {
+      console.log('🔵 openMessageDetail called with messageId:', messageId);
+      currentMessageId = messageId;
+      const modal = document.getElementById('messageDetailModal');
+      const contentDiv = document.getElementById('messageDetailContent');
+      const responsesHistoryDiv = document.getElementById('messageResponsesHistory');
+      const form = document.getElementById('messageResponseForm');
+      
+      try {
+        const response = await fetch(`/messages/${messageId}/json`);
+        if (!response.ok) throw new Error('Nepodařilo se načíst zprávu');
+        
+        const data = await response.json();
+        const message = data.message;
+        const responses = data.responses || [];
+        
+        // Zobrazit základní info a diskuzi (stejný design jako úkoly)
+        contentDiv.innerHTML = `
+          <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea;">
+            <div style="margin-bottom: 12px;">
+              <strong style="color: #667eea; font-size: 1.1rem;">${message.title || 'Zpráva'}</strong>
+              ${message.status === 'resolved' ? '<span style="color: #10b981; font-size: 0.875rem; margin-left: 10px;">✅ Vyřešeno</span>' : ''}
+            </div>
+            ${message.description ? `<p style="margin: 8px 0; color: #374151;">${message.description}</p>` : ''}
+            <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 0.875rem; color: #6b7280;">
+              <span>✍️ <strong>${message.author || 'Anonymní'}</strong></span>
+              ${message.assigned_to ? `<span>� Pro: <strong>${message.assigned_to}</strong></span>` : ''}
+              <span>� ${new Date(message.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          </div>
+          
+          ${responses.length > 0 ? `
+            <div style="border-top: 2px solid #e5e7eb; padding-top: 15px; margin-top: 15px;">
+              <h4 style="color: #667eea; margin-bottom: 12px; font-size: 0.95rem;">💬 Diskuze (${responses.length})</h4>
+              <div style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 8px;">
+                ${responses.map(r => `
+                  <div style="background: #f8f9fa; border-left: 3px solid #667eea; padding: 10px 12px; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px;">
+                      <div style="flex: 1;">
+                        <strong style="color: #374151; font-size: 0.875rem;">👤 ${r.author}</strong>
+                        ${r.addressed_to ? `<span style="color: #6b7280; font-size: 0.75rem;"> → ${r.addressed_to}</span>` : ''}
+                      </div>
+                      <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="color: #6b7280; font-size: 0.75rem;">
+                          ${new Date(r.created_at).toLocaleDateString('cs-CZ', { 
+                            day: 'numeric', 
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                        ${r.confirmed_by ? `
+                          <span style="color: #10b981; font-size: 0.75rem; font-weight: 600;">✓ Potvrzeno</span>
+                        ` : `
+                          <button 
+                            onclick="confirmMessageResponse(${r.id}, ${messageId})" 
+                            style="background: #667eea; color: white; border: none; padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; cursor: pointer; white-space: nowrap;"
+                            title="Potvrdit přečtení zprávy"
+                          >
+                            ✓ Potvrdit
+                          </button>
+                        `}
+                      </div>
+                    </div>
+                    <p style="margin: 0; color: #374151; font-size: 0.875rem;">${r.response_text || r.response}</p>
+                    ${r.confirmed_by ? `
+                      <div style="margin-top: 6px; color: #6b7280; font-size: 0.7rem; font-style: italic;">
+                        Potvrzeno: ${r.confirmed_by} (${new Date(r.confirmed_at).toLocaleDateString('cs-CZ', { 
+                          day: 'numeric', 
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })})
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+        
+        // Nastavit akci formuláře
+        form.action = `/messages/${messageId}/respond`;
+        
+        // Odebrat předchozí event listener (pokud existuje)
+        const newForm = form.cloneNode(true);
+        form.parentNode.replaceChild(newForm, form);
+        
+        // Přidat nový submit handler
+        newForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          console.log('📤 Odesílám odpověď na zprávu:', messageId);
+          
+          const formData = new FormData(newForm);
+          const response = formData.get('response');
+          const author = formData.get('author');
+          const addressed_to = formData.get('addressed_to');
+          
+          console.log('📦 Data formuláře:', { response, author, addressed_to });
+          
+          try {
+            const fetchResponse = await fetch(`/messages/${messageId}/respond`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: new URLSearchParams({
+                response: response,
+                author: author,
+                addressed_to: addressed_to || ''
+              })
+            });
+            
+            console.log('📡 Response status:', fetchResponse.status);
+            
+            if (fetchResponse.ok) {
+              console.log('✅ Odpověď úspěšně přidána');
+              // Vymazat formulář PŘED reload
+              newForm.reset();
+              // Znovu načíst zprávu pro aktualizaci
+              await openMessageDetail(messageId);
+            } else {
+              const errorText = await fetchResponse.text();
+              console.error('❌ Chyba:', errorText);
+              alert('Chyba při odesílání odpovědi: ' + errorText);
+            }
+          } catch (error) {
+            console.error('❌ Chyba:', error);
+            alert('Chyba při odesílání odpovědi');
+          }
+        });
+        
+        modal.style.display = 'flex';
+      } catch (error) {
+        console.error('Chyba při načítání zprávy:', error);
+        alert('Nepodařilo se načíst zprávu');
+      }
+    }
+
+    function closeMessageDetail() {
+      document.getElementById('messageDetailModal').style.display = 'none';
+      currentMessageId = null;
+    }
+
+    function resolveMessage(messageId) {
+      currentResolveMessageId = messageId;
+      document.getElementById('resolveMessageModal').style.display = 'flex';
+    }
+
+    function closeResolveMessageDialog() {
+      document.getElementById('resolveMessageModal').style.display = 'none';
+      currentResolveMessageId = null;
+    }
+
+    async function submitResolveMessage(event) {
+      event.preventDefault();
+      
+      const resolvedBy = document.getElementById('resolvedByName').value;
+      
+      if (!resolvedBy) {
+        alert('Prosím vyberte osobu, která zprávu vyřídila');
+        return;
+      }
+
+      try {
+        const response = await fetch(`/messages/${currentResolveMessageId}/resolve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ resolved_by: resolvedBy })
+        });
+
+        const data = await response.json();
+        
+        if (data.success) {
+          closeResolveMessageDialog();
+          location.reload();
+        } else {
+          alert('Chyba při vyřešení zprávy');
+        }
+      } catch (err) {
+        alert('Chyba při vyřešení zprávy');
+        console.error(err);
+      }
+    }
+
+    // Funkce pro převod zprávy na úkol
+    async function convertMessageToTask(messageId) {
+      try {
+        // Načíst detail zprávy
+        const response = await fetch(`/messages/${messageId}/json`);
+        if (!response.ok) throw new Error('Nepodařilo se načíst zprávu');
+        
+        const data = await response.json();
+        const message = data.message;
+        const responses = data.responses || [];
+        
+        // Otevřít modal pro nový úkol
+        const modal = document.getElementById('newTaskFormModal');
+        modal.style.display = 'flex';
+        
+        // Předvyplnit název
+        const titleField = document.getElementById('title');
+        titleField.value = message.title || '';
+        
+        // Předvyplnit popis - pouze původní zpráva (BEZ historie diskuze)
+        const descField = document.getElementById('description');
+        descField.value = message.description || '';
+        
+        // Předvyplnit přiřazení
+        const assignedField = document.getElementById('assigned_to');
+        if (message.assigned_to) {
+          assignedField.value = message.assigned_to;
+        }
+        
+        // Předvyplnit autora
+        const createdByField = document.getElementById('created_by');
+        if (message.author) {
+          createdByField.value = message.author;
+        }
+        
+        // Zvýraznit, že převádíme zprávu
+        const modalHeader = modal.querySelector('.modal-header h3');
+        modalHeader.textContent = '🔄 Převod zprávy na úkol';
+        
+        // Po odeslání formuláře přidat historii diskuze jako odpovědi k úkolu
+        const form = modal.querySelector('form');
+        const newForm = form.cloneNode(true);
+        form.parentNode.replaceChild(newForm, form);
+        
+        newForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          
+          try {
+            // Nejprve vytvořit úkol
+            const formData = new FormData(newForm);
+            const taskResponse = await fetch('/add', {
+              method: 'POST',
+              body: formData
+            });
+            
+            if (!taskResponse.ok) {
+              throw new Error('Nepodařilo se vytvořit úkol');
+            }
+            
+            // Získat ID nově vytvořeného úkolu z redirectu nebo odpovědi
+            const taskHtml = await taskResponse.text();
+            // Úkol byl vytvořen, nyní načteme poslední úkol (ten co jsme právě vytvořili)
+            const tasksResponse = await fetch('/api/tasks/latest');
+            let newTaskId = null;
+            
+            if (tasksResponse.ok) {
+              const latestTask = await tasksResponse.json();
+              newTaskId = latestTask.id;
+            }
+            
+            // Pokud máme ID úkolu a existují odpovědi ze zprávy, přidat je jako odpovědi k úkolu
+            if (newTaskId && responses.length > 0) {
+              console.log(`📝 Přidávám ${responses.length} odpovědí ze zprávy do úkolu ${newTaskId}`);
+              
+              for (const r of responses) {
+                await fetch(`/task/${newTaskId}/respond`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                  body: new URLSearchParams({
+                    response: r.response_text || r.response,
+                    author: r.author,
+                    addressed_to: r.addressed_to || ''
+                  })
+                });
+              }
+            }
+            
+            // Označit původní zprávu jako vyřešenou
+            await fetch(`/messages/${messageId}/resolve`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' }
+            });
+            
+            console.log('✅ Zpráva převedena na úkol');
+            
+            // Přesměrovat na hlavní stránku
+            window.location.href = '/';
+            
+          } catch (err) {
+            console.error('❌ Chyba při převodu zprávy na úkol:', err);
+            alert('Chyba při vytváření úkolu: ' + err.message);
+          }
+        });
+        
+      } catch (error) {
+        console.error('❌ Chyba při převodu zprávy na úkol:', error);
+        alert('Nepodařilo se načíst zprávu pro převod');
+      }
+    }
+
+    function restoreMessage(messageId) {
+      if (confirm('Opravdu chcete tuto zprávu obnovit zpět do aktivních?')) {
+        fetch(`/messages/${messageId}/restore`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            location.reload();
+          }
+        })
+        .catch(err => {
+          alert('Chyba při obnovení zprávy');
+          console.error(err);
+        });
+      }
+    }
+
+    function deleteMessage(messageId) {
+      if (confirm('Opravdu smazat tuto zprávu?')) {
+        fetch(`/messages/${messageId}/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            location.reload();
+          }
+        })
+        .catch(err => {
+          alert('Chyba při mazání zprávy');
+          console.error(err);
+        });
+      }
+    }
+
+    async function deleteMessageFromModal() {
+      if (!currentMessageId) {
+        alert('Chyba: ID zprávy nebylo nalezeno');
+        return;
+      }
+
+      if (!confirm('Opravdu chcete tuto zprávu přesunout do koše?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/messages/${currentMessageId}/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        if (response.ok) {
+          closeMessageDetail();
+          window.location.href = '/';
+        } else {
+          alert('Chyba při přesouvání zprávy do koše');
+        }
+      } catch (error) {
+        console.error('Chyba při přesouvání zprávy do koše:', error);
+        alert('Chyba při přesouvání zprávy do koše');
+      }
+    }
+
+    // === FUNKCE PRO NOVÉ ÚKOLY A ZPRÁVY ===
+    
+    async function showNewTasks() {
+      const modal = document.getElementById('newTasksModal');
+      const listContainer = document.getElementById('newTasksList');
+      
+      try {
+        const response = await fetch('/api/new');
+        const data = await response.json();
+        
+        if (data.tasks && data.tasks.length > 0) {
+          listContainer.innerHTML = data.tasks.map(task => `
+            <div class="task-item-dash ${task.due_date && task.due_date < new Date().toISOString().split('T')[0] ? 'task-overdue' : ''}" 
+                 onclick="markTaskAsViewed(${task.id})" 
+                 style="cursor: pointer; margin-bottom: 12px;">
+              <div class="task-item-header">
+                <h4 class="task-item-title">${task.title}</h4>
+                ${task.priority === 'high' ? '<span class="priority-badge-dash priority-high-dash" style="margin-left: 8px;">Prioritní</span>' : ''}
+              </div>
+              ${task.description ? `<p class="task-item-desc" style="margin-top: 8px; color: #4b5563; line-height: 1.6;">${task.description.substring(0, 200)}${task.description.length > 200 ? '...' : ''}</p>` : ''}
+              <div class="task-item-meta-dash" style="margin-top: 12px;">
+                <span>✍️ ${task.created_by || 'Neznámý'}</span>
+                ${task.assigned_to ? `<span>👤 ${task.assigned_to}</span>` : ''}
+                <span>📅 ${new Date(task.created_at).toLocaleDateString('cs-CZ')}</span>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          listContainer.innerHTML = '<p style="text-align: center; color: #6b7280; padding: 20px;">Žádné nové úkoly</p>';
+        }
+        
+        modal.style.display = 'flex';
+      } catch (error) {
+        console.error('Chyba při načítání nových úkolů:', error);
+        alert('Chyba při načítání nových úkolů');
+      }
+    }
+
+    async function showNewMessages() {
+      const modal = document.getElementById('newMessagesModal');
+      const listContainer = document.getElementById('newMessagesList');
+      
+      try {
+        const response = await fetch('/messages/api/new');
+        const data = await response.json();
+        
+        if (data.messages && data.messages.length > 0) {
+          listContainer.innerHTML = data.messages.map(message => {
+            return `
+            <div class="task-item-dash" 
+                 onclick="markMessageAsViewed(${message.id})" 
+                 style="cursor: pointer; margin-bottom: 12px;">
+              <div class="task-item-header">
+                <h4 class="task-item-title">${message.title}</h4>
+              </div>
+              ${message.description ? `<p class="task-item-desc" style="margin-top: 8px; color: #4b5563; line-height: 1.6;">${message.description.substring(0, 200)}${message.description.length > 200 ? '...' : ''}</p>` : ''}
+              <div class="task-item-meta-dash" style="margin-top: 12px;">
+                <span>✍️ ${message.author || 'Neznámý'}</span>
+                ${message.assigned_to ? `<span>� ${message.assigned_to}</span>` : ''}
+                <span>📅 ${new Date(message.created_at).toLocaleDateString('cs-CZ')}</span>
+              </div>
+            </div>
+          `;
+          }).join('');
+        } else {
+          listContainer.innerHTML = '<p style="text-align: center; color: #6b7280; padding: 20px;">Žádné nové zprávy</p>';
+        }
+        
+        modal.style.display = 'flex';
+      } catch (error) {
+        console.error('Chyba při načítání nových zpráv:', error);
+        alert('Chyba při načítání nových zpráv');
+      }
+    }
+
+    function closeNewTasksModal() {
+      document.getElementById('newTasksModal').style.display = 'none';
+    }
+
+    function closeNewMessagesModal() {
+      document.getElementById('newMessagesModal').style.display = 'none';
+    }
+
+    async function markTaskAsViewed(taskId) {
+      try {
+        await fetch(`/${taskId}/mark-viewed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        // Aktualizovat badge
+        const badge = document.getElementById('newTasksBadge');
+        if (badge) {
+          const currentCount = parseInt(badge.textContent.replace('+', ''));
+          const newCount = currentCount - 1;
+          if (newCount > 0) {
+            badge.textContent = '+' + newCount;
+          } else {
+            badge.style.display = 'none';
+          }
+        }
+        
+        // Zavřít modal
+        closeNewTasksModal();
+        
+        // Otevřít detail úkolu
+        openTaskDetail(taskId);
+      } catch (error) {
+        console.error('Chyba při označení úkolu jako viděného:', error);
+      }
+    }
+
+    async function markMessageAsViewed(messageId) {
+      try {
+        await fetch(`/messages/${messageId}/mark-viewed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        // Aktualizovat badge
+        const badge = document.getElementById('newMessagesBadge');
+        if (badge) {
+          const currentCount = parseInt(badge.textContent.replace('+', ''));
+          const newCount = currentCount - 1;
+          if (newCount > 0) {
+            badge.textContent = '+' + newCount;
+          } else {
+            badge.style.display = 'none';
+          }
+        }
+        
+        // Zavřít modal
+        closeNewMessagesModal();
+        
+        // Otevřít detail zprávy
+        openMessageDetail(messageId);
+      } catch (error) {
+        console.error('Chyba při označení zprávy jako viděné:', error);
+      }
+    }
+
+    // ===== FUNKCE PRO AKTIVITY =====
+    
+    // Data aktivit pro JavaScript
+    const allActivities = {
+      planned: <%- JSON.stringify(activitiesForDisplay || []) %>
+    };
+
+    // Převod aktivity na úkol
+    async function convertActivityToTask(activityId) {
+      try {
+        // Najít aktivitu v datech
+        const activity = allActivities.planned.find(a => a.id === activityId);
+        if (!activity) {
+          alert('Aktivita nebyla nalezena');
+          return;
+        }
+
+        // Otevřít modal pro nový úkol
+        const modal = document.getElementById('newTaskFormModal');
+        if (!modal) {
+          alert('Modal pro vytvoření úkolu nebyl nalezen');
+          return;
+        }
+        
+        // Předvyplnit údaje z aktivity PŘED otevřením modalu
+        const titleField = modal.querySelector('#title');
+        if (titleField) titleField.value = activity.title || '';
+        
+        const descField = modal.querySelector('#description');
+        if (descField) descField.value = activity.description || '';
+        
+        const assignedField = modal.querySelector('#assigned_to');
+        if (assignedField && activity.assigned_to) {
+          assignedField.value = activity.assigned_to;
+        }
+        
+        const dueDateField = modal.querySelector('#due_date');
+        if (dueDateField && activity.planned_date) {
+          dueDateField.value = activity.planned_date;
+        }
+        
+        // Zobrazit modal AŽ PO předvyplnění
+        modal.style.display = 'flex';
+        
+        // Po uložení úkolu smazat aktivitu
+        const form = modal.querySelector('form');
+        if (form) {
+          const originalAction = form.action;
+          form.onsubmit = async function(e) {
+            e.preventDefault();
+            
+            // Uložit úkol
+            const formData = new FormData(form);
+            const response = await fetch(originalAction, {
+              method: 'POST',
+              body: formData
+            });
+            
+            if (response.ok) {
+              // Označit aktivitu jako převedenou na úkol
+              const convertResponse = await fetch(`/planner/${activityId}/convert-to-task`, { method: 'POST' });
+              if (convertResponse.ok) {
+                console.log('✅ Aktivita převedena na úkol');
+                setTimeout(() => window.location.reload(), 100);
+              } else {
+                console.error('❌ Chyba při označení aktivity jako převedené');
+                alert('Úkol byl vytvořen, ale aktivita nebyla správně označena');
+                window.location.reload();
+              }
+            } else {
+              alert('Nepodařilo se vytvořit úkol');
+            }
+          };
+        }
+      } catch (error) {
+        console.error('Chyba při převodu na úkol:', error);
+        alert('Nepodařilo se převést aktivitu na úkol');
+      }
+    }
+
+    // Převod aktivity na zprávu
+    async function convertActivityToMessage(activityId) {
+      try {
+        // Najít aktivitu v datech
+        const activity = allActivities.planned.find(a => a.id === activityId);
+        if (!activity) {
+          alert('Aktivita nebyla nalezena');
+          return;
+        }
+
+        // Otevřít modal pro novou zprávu
+        const modal = document.getElementById('newMessageModal');
+        if (!modal) {
+          alert('Modal pro vytvoření zprávy nebyl nalezen');
+          return;
+        }
+        
+        // Předvyplnit údaje z aktivity
+        const titleField = document.getElementById('messageTitle');
+        if (titleField) titleField.value = activity.title || '';
+        
+        const descField = document.getElementById('messageDescription');
+        if (descField) descField.value = activity.description || '';
+        
+        const assignedField = document.getElementById('messageAssignedTo');
+        if (assignedField && activity.assigned_to) {
+          assignedField.value = activity.assigned_to;
+        }
+        
+        // Zobrazit modal
+        modal.style.display = 'flex';
+        
+        // Po uložení zprávy smazat aktivitu
+        const form = modal.querySelector('form');
+        if (form) {
+          const originalAction = form.action;
+          form.onsubmit = async function(e) {
+            e.preventDefault();
+            
+            // Uložit zprávu
+            const formData = new FormData(form);
+            const response = await fetch(originalAction, {
+              method: 'POST',
+              body: formData
+            });
+            
+            if (response.ok) {
+              // Označit aktivitu jako převedenou na zprávu
+              const convertResponse = await fetch(`/planner/${activityId}/convert-to-message`, { method: 'POST' });
+              if (convertResponse.ok) {
+                console.log('✅ Aktivita převedena na zprávu');
+                setTimeout(() => window.location.reload(), 100);
+              } else {
+                console.error('❌ Chyba při označení aktivity jako převedené');
+                alert('Zpráva byla vytvořena, ale aktivita nebyla správně označena');
+                window.location.reload();
+              }
+            } else {
+              alert('Nepodařilo se vytvořit zprávu');
+            }
+          };
+        }
+      } catch (error) {
+        console.error('Chyba při převodu na zprávu:', error);
+        alert('Nepodařilo se převést aktivitu na zprávu');
+      }
+    }
+
+    // Otevřít detail aktivity
+    function openActivityDetail(activityId) {
+      // Najít aktivitu
+      const activity = allActivities.planned.find(a => a.id === activityId);
+      if (!activity) {
+        alert('Aktivita nebyla nalezena');
+        return;
+      }
+
+      // Zobrazit detail
+      const modal = document.getElementById('activityDetailModal');
+      const content = document.getElementById('activityDetailContent');
+      
+      // Formátovat datum
+      let dateStr = '';
+      if (activity.planned_date) {
+        const d = new Date(activity.planned_date);
+        dateStr = d.toLocaleDateString('cs-CZ');
+      }
+
+      // Formátovat datum vytvoření
+      let createdDateStr = '';
+      if (activity.created_at) {
+        const d = new Date(activity.created_at);
+        createdDateStr = d.toLocaleDateString('cs-CZ', { 
+          day: 'numeric', 
+          month: 'short', 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        });
+      }
+
+      content.innerHTML = `
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea;">
+          <div style="margin-bottom: 12px;">
+            <strong style="color: #667eea; font-size: 1.1rem;">${activity.title || 'Bez názvu'}</strong>
+            <span style="color: #10b981; font-size: 0.875rem; margin-left: 10px;">📅 Aktivní</span>
+          </div>
+          
+          ${activity.description ? `<p style="margin: 12px 0; color: #374151; font-size: 0.95rem; line-height: 1.6;">${activity.description}</p>` : ''}
+          
+          <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 0.875rem; color: #6b7280; flex-wrap: wrap;">
+            ${activity.assigned_to ? `<span>👤 <strong>${activity.assigned_to}</strong></span>` : ''}
+            ${activity.planned_date ? `<span>📅 Plánováno: <strong>${dateStr}</strong></span>` : ''}
+            ${createdDateStr ? `<span>🕐 Vytvořeno: ${createdDateStr}</span>` : ''}
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb; display: flex; gap: 10px; flex-wrap: wrap;">
+          <button onclick="event.stopPropagation(); closeActivityDetail(); convertActivityToTask(${activity.id})" 
+                  class="btn btn-warning" style="background: #f59e0b;">
+            📁 Převést na úkol
+          </button>
+          <button onclick="event.stopPropagation(); closeActivityDetail(); convertActivityToMessage(${activity.id})" 
+                  class="btn btn-primary">
+            💬 Převést na zprávu
+          </button>
+        </div>
+      `;
+      
+      modal.style.display = 'flex';
+    }
+
+    // Zavřít modal s detailem aktivity
+    function closeActivityDetail() {
+      const modal = document.getElementById('activityDetailModal');
+      if (modal) {
+        modal.style.display = 'none';
+      }
+    }
+
+    // Otevřít/zavřít modal s oznámeními
+    function toggleNotifications() {
+      const modal = document.getElementById('notificationsModal');
+      if (modal) {
+        if (modal.style.display === 'none' || !modal.style.display) {
+          modal.style.display = 'flex';
+        } else {
+          modal.style.display = 'none';
+        }
+      }
+    }
+
+    // Zavřít modal s oznámeními
+    function closeNotifications() {
+      const modal = document.getElementById('notificationsModal');
+      if (modal) {
+        modal.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>

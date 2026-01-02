@@ -1,0 +1,17 @@
+{
+  "comment": "Zde uložte Chat ID jednotlivých členů týmu. Chat ID získáte tak, že člen napíše botovi /start",
+  "users": {
+    "Oski": null,
+    "Kobřík": null,
+    "Petra": null,
+    "Renata": null,
+    "Zuzka": null,
+    "Petra K": null,
+    "Pepa": null,
+    "Verča": null,
+    "Zdenál": null,
+    "Slávek": null,
+    "Michal": null,
+    "Radek": null
+  }
+}

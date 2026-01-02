@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plánovač - Tenisová nástěnka</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">🎾 SC Ostra tenis</h1>
+        <p class="logo-subtitle">Sportovní centrum</p>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/tasks" class="nav-item">
+          <span class="nav-icon">✅</span>
+          <span class="nav-text">Úkoly</span>
+        </a>
+        <a href="/messages" class="nav-item">
+          <span class="nav-icon">💬</span>
+          <span class="nav-text">Zprávy</span>
+        </a>
+        <a href="/planner" class="nav-item active">
+          <span class="nav-icon">📅</span>
+          <span class="nav-text">Plánovač</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/employee-board" class="dashboard-switch-btn">
+          👤 Přepnout na Zaměstnance
+        </a>
+        <p class="current-date"><%= new Date().toLocaleDateString('cs-CZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h2 class="page-title">📅 Plánovač aktivit</h2>
+        </div>
+        <div class="top-bar-right">
+          <button class="btn-primary-compact" onclick="toggleNewActivityForm()">
+            ➕ Nová aktivita
+          </button>
+          <button class="btn-icon" onclick="window.location.href='/'" title="Zpět na dashboard">
+            🏠
+          </button>
+        </div>
+      </header>
+
+      <%
+        const today = new Date().toISOString().split('T')[0];
+        const plannedActivities = activities.filter(a => a.status === 'planned');
+        const convertedToTaskActivities = activities.filter(a => a.status === 'converted_to_task');
+        const convertedToMessageActivities = activities.filter(a => a.status === 'converted_to_message');
+        const deletedActivities = activities.filter(a => a.status === 'deleted');
+      %>
+      
+      <div style="padding: 24px 24px 16px 24px; display: flex; gap: 12px;">
+        <button id="btnPlannedActivities" onclick="showPlannedActivities()" style="padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s; box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);">📅 Plánované (<%= plannedActivities.length %>)</button>
+        <button id="btnConvertedToTask" onclick="showConvertedToTask()" style="padding: 12px 24px; background: #f3f4f6; color: #6b7280; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s;">✅ Převedené na úkol (<%= convertedToTaskActivities.length %>)</button>
+        <button id="btnConvertedToMessage" onclick="showConvertedToMessage()" style="padding: 12px 24px; background: #f3f4f6; color: #6b7280; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s;">💬 Převedené na zprávu (<%= convertedToMessageActivities.length %>)</button>
+        <button id="btnDeletedActivities" onclick="showDeletedActivities()" style="padding: 12px 24px; background: #f3f4f6; color: #6b7280; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s;">🗑️ Smazané (<%= deletedActivities.length %>)</button>
+      </div>
+      
+      <!-- Filtry -->
+      <div style="padding: 0 24px 16px 24px; display: flex; gap: 12px; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label for="filterAssignedTo" style="font-size: 0.9rem; color: #6b7280; font-weight: 600;">👤 Naplánoval:</label>
+          <select id="filterAssignedTo" onchange="applyFilters()" style="padding: 8px 12px; border: 2px solid #e5e7eb; border-radius: 8px; background: white; color: #374151; font-size: 0.9rem; cursor: pointer; transition: all 0.2s;">
+            <option value="all">Všichni</option>
+            <% contacts.forEach(contact => { %>
+              <% if (contact.role === 'vedeni') { %>
+              <option value="<%= contact.name %>"><%= contact.display_name %></option>
+              <% } %>
+            <% }); %>
+          </select>
+        </div>
+        
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label for="filterDate" style="font-size: 0.9rem; color: #6b7280; font-weight: 600;">📅 Řazení:</label>
+          <select id="filterDate" onchange="applyFilters()" style="padding: 8px 12px; border: 2px solid #e5e7eb; border-radius: 8px; background: white; color: #374151; font-size: 0.9rem; cursor: pointer; transition: all 0.2s;">
+            <option value="date_asc">Nejbližší termín</option>
+            <option value="date_desc">Nejvzdálenější termín</option>
+            <option value="created_desc">Nejnovější vytvořené</option>
+            <option value="created_asc">Nejstarší vytvořené</option>
+          </select>
+        </div>
+
+        <button onclick="resetFilters()" style="padding: 8px 16px; background: #f3f4f6; color: #6b7280; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; margin-left: auto;">🔄 Resetovat filtry</button>
+      </div>
+
+      <div class="content-wrapper">
+        <!-- Plánované aktivity -->
+        <div id="plannedActivitiesSection" style="padding: 0 24px 24px 24px;">
+        </div>
+        
+        <!-- Převedené na úkol -->
+        <div id="convertedToTaskSection" style="padding: 0 24px 24px 24px; display: none;">
+        </div>
+        
+        <!-- Převedené na zprávu -->
+        <div id="convertedToMessageSection" style="padding: 0 24px 24px 24px; display: none;">
+        </div>
+        
+        <!-- Smazané -->
+        <div id="deletedActivitiesSection" style="padding: 0 24px 24px 24px; display: none;">
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal pro novou aktivitu -->
+  <div id="newActivityModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>📅 Nová aktivita</h3>
+        <button class="modal-close" onclick="toggleNewActivityForm()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/planner/add" method="POST">
+          <div class="form-group">
+            <label for="title">Název aktivity *</label>
+            <input 
+              type="text" 
+              name="title" 
+              id="title" 
+              class="input-full"
+              placeholder="Např.: Objednat antuku, Rekonstrukce šaten..."
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="description">Popis</label>
+            <textarea 
+              name="description" 
+              id="description" 
+              rows="3" 
+              class="input-full"
+              placeholder="Další detaily k aktivitě..."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="planned_date">Plánované datum *</label>
+            <input 
+              type="date" 
+              name="planned_date" 
+              id="planned_date" 
+              class="input-full"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="assigned_to">Vaše jméno</label>
+            <select name="assigned_to" id="assigned_to" class="input-full">
+              <option value="">-- Nepovinné --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <% if (contact.role === 'vedeni') { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                  <% } %>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">📅 Přidat aktivitu</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro nový úkol -->
+  <div id="newTaskFormModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>➕ Nový úkol</h3>
+        <button class="modal-close" onclick="document.getElementById('newTaskFormModal').style.display='none'">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/add" method="POST">
+          <div class="form-group">
+            <label for="title">Název úkolu *</label>
+            <input type="text" id="title" name="title" required placeholder="Co je potřeba udělat?" class="input-full">
+          </div>
+
+          <div class="form-group">
+            <label for="description">Popis</label>
+            <textarea id="description" name="description" rows="3" placeholder="Detaily úkolu..."></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="assigned_to">Přiřadit</label>
+              <select id="assigned_to" name="assigned_to">
+                <option value="">-- Vyberte --</option>
+                <% if (typeof contacts !== 'undefined' && contacts) { %>
+                  <% contacts.forEach(contact => { %>
+                    <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                  <% }); %>
+                <% } %>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="due_date">Termín</label>
+              <input type="date" id="due_date" name="due_date">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="created_by">Vaše jméno</label>
+            <select id="created_by" name="created_by" required>
+              <option value="">-- Vyberte vaše jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <% if (contact.role === 'vedeni') { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                  <% } %>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">➕ Přidat úkol</button>
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('newTaskFormModal').style.display='none'">Zrušit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro novou zprávu -->
+  <div id="newMessageModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>💬 Nová zpráva</h3>
+        <button class="modal-close" onclick="document.getElementById('newMessageModal').style.display='none'">✕</button>
+      </div>
+      <div class="modal-body">
+        <form action="/messages/add" method="POST" enctype="multipart/form-data">
+          <div class="form-group">
+            <label for="messageTitle">Název zprávy *</label>
+            <input type="text" id="messageTitle" name="title" required placeholder="O čem je zpráva?" class="input-full">
+          </div>
+
+          <div class="form-group">
+            <label for="messageDescription">Popis</label>
+            <textarea id="messageDescription" name="description" rows="3" placeholder="Detaily zprávy..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="messageAssignedTo">Komu přiřadit</label>
+            <select id="messageAssignedTo" name="assigned_to">
+              <option value="">-- Vyberte --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="messageAuthor">Vaše jméno</label>
+            <select id="messageAuthor" name="author" required>
+              <option value="">-- Vyberte vaše jméno --</option>
+              <% if (typeof contacts !== 'undefined' && contacts) { %>
+                <% contacts.forEach(contact => { %>
+                  <% if (contact.role === 'vedeni') { %>
+                  <option value="<%= contact.name %>"><%= contact.display_name %></option>
+                  <% } %>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="messageImage">Obrázek (volitelné)</label>
+            <input type="file" id="messageImage" name="image" accept="image/*">
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">💬 Přidat zprávu</button>
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('newMessageModal').style.display='none'">Zrušit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pro detail aktivity -->
+  <div id="activityDetailModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #667eea;">📅 Detail plánované aktivity</h3>
+        <button class="modal-close" onclick="closeActivityDetail()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="activityDetailContent">
+          <!-- Zde se načte obsah aktivity -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Inicializace dat pro filtrování
+    const allActivities = {
+      planned: <%- JSON.stringify(activities.filter(a => a.status === 'planned')) %>,
+      converted_to_task: <%- JSON.stringify(activities.filter(a => a.status === 'converted_to_task')) %>,
+      converted_to_message: <%- JSON.stringify(activities.filter(a => a.status === 'converted_to_message')) %>,
+      deleted: <%- JSON.stringify(activities.filter(a => a.status === 'deleted')) %>
+    };
+    
+    const today = new Date().toISOString().split('T')[0];
+    console.log('📦 Načtená data aktivit:', allActivities);
+    
+    // Funkce pro filtrování a řazení aktivit
+    function applyFilters() {
+      const assignedFilter = document.getElementById('filterAssignedTo')?.value || 'all';
+      const dateSort = document.getElementById('filterDate')?.value || 'date_asc';
+      
+      console.log('🔍 Filtry - Naplánoval:', assignedFilter, '| Řazení:', dateSort);
+      
+      // Funkce pro kontrolu přiřazení
+      const isAssignedTo = (activity, person) => {
+        if (!activity.assigned_to) return false;
+        const assignees = activity.assigned_to.split(',').map(a => a.trim());
+        return assignees.includes(person);
+      };
+      
+      // Filtrace aktivit
+      let filteredActivities = {
+        planned: allActivities.planned.filter(act => {
+          if (assignedFilter !== 'all' && !isAssignedTo(act, assignedFilter)) return false;
+          return true;
+        }),
+        converted_to_task: allActivities.converted_to_task.filter(act => {
+          if (assignedFilter !== 'all' && !isAssignedTo(act, assignedFilter)) return false;
+          return true;
+        }),
+        converted_to_message: allActivities.converted_to_message.filter(act => {
+          if (assignedFilter !== 'all' && !isAssignedTo(act, assignedFilter)) return false;
+          return true;
+        }),
+        deleted: allActivities.deleted.filter(act => {
+          if (assignedFilter !== 'all' && !isAssignedTo(act, assignedFilter)) return false;
+          return true;
+        })
+      };
+      
+      console.log('📊 Filtrované aktivity:', filteredActivities);
+      
+      // Řazení aktivit
+      Object.keys(filteredActivities).forEach(status => {
+        filteredActivities[status].sort((a, b) => {
+          switch(dateSort) {
+            case 'date_asc':
+              if (!a.planned_date) return 1;
+              if (!b.planned_date) return -1;
+              return new Date(a.planned_date) - new Date(b.planned_date);
+            case 'date_desc':
+              if (!a.planned_date) return 1;
+              if (!b.planned_date) return -1;
+              return new Date(b.planned_date) - new Date(a.planned_date);
+            case 'created_desc':
+              return new Date(b.created_at) - new Date(a.created_at);
+            case 'created_asc':
+              return new Date(a.created_at) - new Date(b.created_at);
+            default:
+              return 0;
+          }
+        });
+      });
+      
+      // Překreslení aktivit
+      renderActivities(filteredActivities);
+    }
+    
+    // Funkce pro vykreslení aktivit
+    function renderActivities(activitiesToRender) {
+      console.log('🎨 Vykresluji aktivity:', activitiesToRender);
+      
+      // Vykreslení plánovaných aktivit
+      const plannedSection = document.getElementById('plannedActivitiesSection');
+      if (plannedSection) {
+        if (activitiesToRender.planned.length === 0) {
+          plannedSection.innerHTML = '<div class="empty-state-dash"><span class="empty-icon-dash">📅</span><p>Žádné plánované aktivity odpovídající filtrům.</p></div>';
+        } else {
+          plannedSection.innerHTML = '<div class="activities-grid-planner">' +
+            activitiesToRender.planned.map(act => renderActivityCard(act, 'planned')).join('') +
+            '</div>';
+        }
+      }
+      
+      // Vykreslení převedených na úkol
+      const taskSection = document.getElementById('convertedToTaskSection');
+      if (taskSection) {
+        if (activitiesToRender.converted_to_task.length === 0) {
+          taskSection.innerHTML = '<div class="empty-state-dash"><span class="empty-icon-dash">✅</span><p>Žádné aktivity převedené na úkol.</p></div>';
+        } else {
+          taskSection.innerHTML = '<div class="activities-grid-planner">' +
+            activitiesToRender.converted_to_task.map(act => renderActivityCard(act, 'converted_to_task')).join('') +
+            '</div>';
+        }
+      }
+      
+      // Vykreslení převedených na zprávu
+      const messageSection = document.getElementById('convertedToMessageSection');
+      if (messageSection) {
+        if (activitiesToRender.converted_to_message.length === 0) {
+          messageSection.innerHTML = '<div class="empty-state-dash"><span class="empty-icon-dash">💬</span><p>Žádné aktivity převedené na zprávu.</p></div>';
+        } else {
+          messageSection.innerHTML = '<div class="activities-grid-planner">' +
+            activitiesToRender.converted_to_message.map(act => renderActivityCard(act, 'converted_to_message')).join('') +
+            '</div>';
+        }
+      }
+      
+      // Vykreslení smazaných
+      const deletedSection = document.getElementById('deletedActivitiesSection');
+      if (deletedSection) {
+        if (activitiesToRender.deleted.length === 0) {
+          deletedSection.innerHTML = '<div class="empty-state-dash"><span class="empty-icon-dash">🗑️</span><p>Žádné smazané aktivity.</p></div>';
+        } else {
+          deletedSection.innerHTML = '<div class="activities-grid-planner">' +
+            activitiesToRender.deleted.map(act => renderActivityCard(act, 'deleted')).join('') +
+            '</div>';
+        }
+      }
+    }
+    
+    // Pomocná funkce pro vykreslení karty aktivity
+    function renderActivityCard(act, status) {
+      const activityDate = new Date(act.planned_date);
+      const todayDate = new Date(today);
+      const diffDays = Math.ceil((activityDate - todayDate) / (1000 * 60 * 60 * 24));
+      const isPast = diffDays < 0;
+      const isToday = diffDays === 0;
+      const isSoon = diffDays > 0 && diffDays <= 7;
+      const isThisMonth = diffDays > 7 && diffDays <= 30;
+      
+      const dateStr = activityDate.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short' });
+      
+      let buttons = '';
+      if (status === 'planned') {
+        buttons = `
+          <div style="display: flex; gap: 8px;">
+            <button onclick="event.stopPropagation(); convertActivityToTask(${act.id})" title="Převést na úkol" style="padding: 4px 10px; background: #3b82f6; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">📁</button>
+            <button onclick="event.stopPropagation(); convertActivityToMessage(${act.id})" title="Převést na zprávu" style="padding: 4px 10px; background: #10b981; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">💬</button>
+          </div>
+        `;
+      } else if (status === 'deleted') {
+        buttons = `
+          <form action="/planner/${act.id}/restore" method="POST" style="display: inline;">
+            <button type="submit" class="btn-mini btn-mini-warning">🔄 Obnovit</button>
+          </form>
+          <form action="/planner/${act.id}/delete-permanent" method="POST" style="display: inline;" onsubmit="return confirm('Opravdu TRVALE smazat tuto aktivitu?')">
+            <button type="submit" class="btn-mini btn-mini-danger">❌ Smazat trvale</button>
+          </form>
+        `;
+      } else {
+        buttons = `
+          <form action="/planner/${act.id}/restore" method="POST" style="display: inline;">
+            <button type="submit" class="btn-mini btn-mini-warning">🔄 Vrátit zpět</button>
+          </form>
+        `;
+      }
+      
+      // Časová informace s emotikony
+      let timingInfo = '';
+      if (diffDays === 0) {
+        timingInfo = '<span class="activity-timing activity-today">🔴 Dnes</span>';
+      } else if (diffDays === 1) {
+        timingInfo = '<span class="activity-timing activity-tomorrow">🟠 Zítra</span>';
+      } else if (isSoon) {
+        timingInfo = `<span class="activity-timing activity-week">🟡 Za ${diffDays} dní</span>`;
+      } else if (isThisMonth) {
+        timingInfo = `<span class="activity-timing activity-month">🟢 Za ${diffDays} dní</span>`;
+      } else {
+        timingInfo = `<span class="activity-timing">Za ${diffDays} dní</span>`;
+      }
+      
+      return `
+        <div class="activity-item-dash ${isSoon ? 'activity-soon' : ''}" onclick="openActivityDetail(${act.id})" style="cursor: pointer; position: relative;">
+          <div class="activity-item-header">
+            <h4 class="activity-item-title">
+              ${act.title || ''}
+              ${isPast && status === 'planned' ? '<span style="color: #ef4444; font-size: 0.75rem; margin-left: 6px;">⚠️ Po termínu</span>' : ''}
+            </h4>
+            <span class="activity-date-badge ${isSoon ? 'date-soon' : ''}">${dateStr}</span>
+          </div>
+          ${act.description ? `<p class="activity-item-desc">${act.description.substring(0, 100)}${act.description.length > 100 ? '...' : ''}</p>` : ''}
+          <div class="activity-item-footer">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <div>
+                ${act.assigned_to ? `<span class="activity-assigned" style="display: block; margin-bottom: 4px;">✍️ ${act.assigned_to}</span>` : ''}
+                ${timingInfo}
+              </div>
+              ${act.created_at ? `<span style="font-size: 0.75rem; color: #6b7280;">📅 Vytvořeno: ${new Date(act.created_at).toLocaleDateString('cs-CZ')}</span>` : ''}
+            </div>
+            ${buttons}
+          </div>
+        </div>
+      `;
+    }
+    
+    // Reset filtrů
+    function resetFilters() {
+      document.getElementById('filterAssignedTo').value = 'all';
+      document.getElementById('filterDate').value = 'date_asc';
+      applyFilters();
+    }
+    
+    // Funkce pro přepínání sekcí
+    function showPlannedActivities() {
+      document.getElementById('plannedActivitiesSection').style.display = 'block';
+      document.getElementById('convertedToTaskSection').style.display = 'none';
+      document.getElementById('convertedToMessageSection').style.display = 'none';
+      document.getElementById('deletedActivitiesSection').style.display = 'none';
+      
+      updateButtonStyles('btnPlannedActivities');
+      applyFilters();
+    }
+    
+    function showConvertedToTask() {
+      document.getElementById('plannedActivitiesSection').style.display = 'none';
+      document.getElementById('convertedToTaskSection').style.display = 'block';
+      document.getElementById('convertedToMessageSection').style.display = 'none';
+      document.getElementById('deletedActivitiesSection').style.display = 'none';
+      
+      updateButtonStyles('btnConvertedToTask');
+      applyFilters();
+    }
+    
+    function showConvertedToMessage() {
+      document.getElementById('plannedActivitiesSection').style.display = 'none';
+      document.getElementById('convertedToTaskSection').style.display = 'none';
+      document.getElementById('convertedToMessageSection').style.display = 'block';
+      document.getElementById('deletedActivitiesSection').style.display = 'none';
+      
+      updateButtonStyles('btnConvertedToMessage');
+      applyFilters();
+    }
+    
+    function showDeletedActivities() {
+      document.getElementById('plannedActivitiesSection').style.display = 'none';
+      document.getElementById('convertedToTaskSection').style.display = 'none';
+      document.getElementById('convertedToMessageSection').style.display = 'none';
+      document.getElementById('deletedActivitiesSection').style.display = 'block';
+      
+      updateButtonStyles('btnDeletedActivities');
+      applyFilters();
+    }
+    
+    function updateButtonStyles(activeId) {
+      const buttons = ['btnPlannedActivities', 'btnConvertedToTask', 'btnConvertedToMessage', 'btnDeletedActivities'];
+      buttons.forEach(id => {
+        const btn = document.getElementById(id);
+        if (id === activeId) {
+          btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+          btn.style.color = 'white';
+          btn.style.border = 'none';
+          btn.style.boxShadow = '0 2px 8px rgba(102, 126, 234, 0.3)';
+        } else {
+          btn.style.background = '#f3f4f6';
+          btn.style.color = '#6b7280';
+          btn.style.border = '2px solid #e5e7eb';
+          btn.style.boxShadow = 'none';
+        }
+      });
+    }
+    
+    // Aplikovat filtry při načtení stránky
+    document.addEventListener('DOMContentLoaded', () => {
+      applyFilters();
+    });
+    
+    function toggleNewActivityForm() {
+      const modal = document.getElementById('newActivityModal');
+      if (modal.style.display === 'none') {
+        modal.style.display = 'flex';
+      } else {
+        modal.style.display = 'none';
+      }
+    }
+
+    function showCompleteForm(id) {
+      hideAllForms();
+      document.getElementById('complete-form-' + id).style.display = 'block';
+    }
+
+    function hideCompleteForm(id) {
+      document.getElementById('complete-form-' + id).style.display = 'none';
+    }
+
+    function showAssignForm(id) {
+      hideAllForms();
+      document.getElementById('assign-form-' + id).style.display = 'block';
+    }
+
+    function hideAssignForm(id) {
+      document.getElementById('assign-form-' + id).style.display = 'none';
+    }
+
+    function hideAllForms() {
+      document.querySelectorAll('.inline-form').forEach(form => {
+        form.style.display = 'none';
+      });
+    }
+
+    // Převod aktivity na úkol
+    async function convertActivityToTask(activityId) {
+      try {
+        // Najít aktivitu v datech
+        const activity = allActivities.planned.find(a => a.id === activityId);
+        if (!activity) {
+          alert('Aktivita nebyla nalezena');
+          return;
+        }
+
+        // Otevřít modal pro nový úkol
+        const modal = document.getElementById('newTaskFormModal');
+        if (!modal) {
+          alert('Modal pro vytvoření úkolu nebyl nalezen');
+          return;
+        }
+        
+        // Předvyplnit údaje z aktivity PŘED otevřením modalu
+        const titleField = modal.querySelector('#title');
+        if (titleField) titleField.value = activity.title || '';
+        
+        const descField = modal.querySelector('#description');
+        if (descField) descField.value = activity.description || '';
+        
+        const assignedField = modal.querySelector('#assigned_to');
+        if (assignedField && activity.assigned_to) {
+          assignedField.value = activity.assigned_to;
+        }
+        
+        const dueDateField = modal.querySelector('#due_date');
+        if (dueDateField && activity.planned_date) {
+          dueDateField.value = activity.planned_date;
+        }
+        
+        // Zobrazit modal AŽ PO předvyplnění
+        modal.style.display = 'flex';
+        
+        // Po uložení úkolu smazat aktivitu
+        const form = modal.querySelector('form');
+        if (form) {
+          const originalAction = form.action;
+          form.onsubmit = async function(e) {
+            e.preventDefault();
+            
+            // Uložit úkol
+            const formData = new FormData(form);
+            const response = await fetch(originalAction, {
+              method: 'POST',
+              body: formData
+            });
+            
+            if (response.ok) {
+              // Označit aktivitu jako převedenou na úkol
+              const convertResponse = await fetch(`/planner/${activityId}/convert-to-task`, { method: 'POST' });
+              if (convertResponse.ok) {
+                console.log('✅ Aktivita převedena na úkol');
+                // Malé zpoždění před reloadem
+                setTimeout(() => window.location.reload(), 100);
+              } else {
+                console.error('❌ Chyba při označení aktivity jako převedené');
+                alert('Úkol byl vytvořen, ale aktivita nebyla správně označena');
+                window.location.reload();
+              }
+            } else {
+              alert('Nepodařilo se vytvořit úkol');
+            }
+          };
+        }
+      } catch (error) {
+        console.error('Chyba při převodu na úkol:', error);
+        alert('Nepodařilo se převést aktivitu na úkol');
+      }
+    }
+
+    // Převod aktivity na zprávu
+    async function convertActivityToMessage(activityId) {
+      try {
+        // Najít aktivitu v datech
+        const activity = allActivities.planned.find(a => a.id === activityId);
+        if (!activity) {
+          alert('Aktivita nebyla nalezena');
+          return;
+        }
+
+        // Otevřít modal pro novou zprávu
+        const modal = document.getElementById('newMessageModal');
+        if (!modal) {
+          alert('Modal pro vytvoření zprávy nebyl nalezen');
+          return;
+        }
+        modal.style.display = 'flex';
+        
+        // Předvyplnit údaje z aktivity
+        const titleField = document.getElementById('messageTitle');
+        if (titleField) titleField.value = activity.title || '';
+        
+        const descField = document.getElementById('messageDescription');
+        if (descField) descField.value = activity.description || '';
+        
+        const assignedField = document.getElementById('messageAssignedTo');
+        if (assignedField && activity.assigned_to) {
+          assignedField.value = activity.assigned_to;
+        }
+        
+        // Po uložení zprávy smazat aktivitu
+        const form = modal.querySelector('form');
+        if (form) {
+          const originalAction = form.action;
+          form.onsubmit = async function(e) {
+            e.preventDefault();
+            
+            // Uložit zprávu
+            const formData = new FormData(form);
+            const response = await fetch(originalAction, {
+              method: 'POST',
+              body: formData
+            });
+            
+            if (response.ok) {
+              // Označit aktivitu jako převedenou na zprávu
+              const convertResponse = await fetch(`/planner/${activityId}/convert-to-message`, { method: 'POST' });
+              if (convertResponse.ok) {
+                console.log('✅ Aktivita převedena na zprávu');
+                // Malé zpoždění před reloadem
+                setTimeout(() => window.location.reload(), 100);
+              } else {
+                console.error('❌ Chyba při označení aktivity jako převedené');
+                alert('Zpráva byla vytvořena, ale aktivita nebyla správně označena');
+                window.location.reload();
+              }
+            } else {
+              alert('Nepodařilo se vytvořit zprávu');
+            }
+          };
+        }
+      } catch (error) {
+        console.error('Chyba při převodu na zprávu:', error);
+        alert('Nepodařilo se převést aktivitu na zprávu');
+      }
+    }
+
+    // Otevřít detail aktivity
+    function openActivityDetail(activityId) {
+      // Najít aktivitu ve všech kategoriích
+      let activity = null;
+      let activityStatus = '';
+      
+      for (const [status, activities] of Object.entries(allActivities)) {
+        const found = activities.find(a => a.id === activityId);
+        if (found) {
+          activity = found;
+          activityStatus = status;
+          break;
+        }
+      }
+      
+      if (!activity) {
+        alert('Aktivita nebyla nalezena');
+        return;
+      }
+
+      // Zobrazit detail
+      const modal = document.getElementById('activityDetailModal');
+      const content = document.getElementById('activityDetailContent');
+      
+      // Formátovat datum
+      let dateStr = '';
+      if (activity.planned_date) {
+        const d = new Date(activity.planned_date);
+        dateStr = d.toLocaleDateString('cs-CZ');
+      }
+
+      // Formátovat datum vytvoření
+      let createdDateStr = '';
+      if (activity.created_at) {
+        const d = new Date(activity.created_at);
+        createdDateStr = d.toLocaleDateString('cs-CZ', { 
+          day: 'numeric', 
+          month: 'short', 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        });
+      }
+
+      // Status label
+      const statusLabels = {
+        'planned': '📅 Plánováno',
+        'converted_to_task': '✅ Převedeno na úkol',
+        'converted_to_message': '💬 Převedeno na zprávu',
+        'deleted': '🗑️ Smazáno'
+      };
+
+      content.innerHTML = `
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea;">
+          <div style="margin-bottom: 12px;">
+            <strong style="color: #667eea; font-size: 1.1rem;">${activity.title || 'Bez názvu'}</strong>
+            ${activityStatus === 'planned' ? '<span style="color: #10b981; font-size: 0.875rem; margin-left: 10px;">📅 Aktivní</span>' : ''}
+            ${activityStatus === 'converted_to_task' ? '<span style="color: #667eea; font-size: 0.875rem; margin-left: 10px;">✅ Převedeno na úkol</span>' : ''}
+            ${activityStatus === 'converted_to_message' ? '<span style="color: #667eea; font-size: 0.875rem; margin-left: 10px;">💬 Převedeno na zprávu</span>' : ''}
+            ${activityStatus === 'deleted' ? '<span style="color: #ef4444; font-size: 0.875rem; margin-left: 10px;">🗑️ Smazáno</span>' : ''}
+          </div>
+          
+          ${activity.description ? `<p style="margin: 12px 0; color: #374151; font-size: 0.95rem; line-height: 1.6;">${activity.description}</p>` : ''}
+          
+          <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 0.875rem; color: #6b7280; flex-wrap: wrap;">
+            ${activity.assigned_to ? `<span>👤 <strong>${activity.assigned_to}</strong></span>` : ''}
+            ${activity.planned_date ? `<span>📅 Plánováno: <strong>${dateStr}</strong></span>` : ''}
+            ${createdDateStr ? `<span>🕐 Vytvořeno: ${createdDateStr}</span>` : ''}
+          </div>
+        </div>
+
+        ${activityStatus === 'planned' ? `
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button onclick="event.stopPropagation(); closeActivityDetail(); convertActivityToTask(${activity.id})" 
+                    class="btn btn-warning" style="background: #f59e0b;">
+              📁 Převést na úkol
+            </button>
+            <button onclick="event.stopPropagation(); closeActivityDetail(); convertActivityToMessage(${activity.id})" 
+                    class="btn btn-primary">
+              💬 Převést na zprávu
+            </button>
+            <button onclick="deleteActivity(${activity.id})" 
+                    class="btn btn-danger" style="margin-left: auto;">
+              🗑️ Smazat
+            </button>
+          </div>
+        ` : ''}
+      `;
+      
+      modal.style.display = 'flex';
+    }
+
+    // Zavřít detail aktivity
+    function closeActivityDetail() {
+      document.getElementById('activityDetailModal').style.display = 'none';
+    }
+
+    // Smazat aktivitu
+    async function deleteActivity(activityId) {
+      if (!confirm('Opravdu chcete smazat tuto aktivitu?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/planner/${activityId}/soft-delete`, {
+          method: 'POST'
+        });
+
+        if (response.ok) {
+          closeActivityDetail();
+          window.location.reload();
+        } else {
+          alert('Nepodařilo se smazat aktivitu');
+        }
+      } catch (error) {
+        console.error('Chyba při mazání aktivity:', error);
+        alert('Nepodařilo se smazat aktivitu');
+      }
+    }
+
+    // Zavřít modal při kliknutí mimo něj
+    document.getElementById('activityDetailModal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeActivityDetail();
+      }
+    });
+  </script>
+
+</body>
+</html>

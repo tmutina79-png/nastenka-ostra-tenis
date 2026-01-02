@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail úkolu - SC Ostra tenis</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">🎾 SC Ostra tenis</h1>
+        <p class="logo-subtitle">Sportovní centrum</p>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/tasks" class="nav-item active">
+          <span class="nav-icon">✅</span>
+          <span class="nav-text">Úkoly</span>
+        </a>
+        <a href="/messages" class="nav-item">
+          <span class="nav-icon">💬</span>
+          <span class="nav-text">Vzkazník</span>
+        </a>
+        <a href="/planner" class="nav-item">
+          <span class="nav-icon">📅</span>
+          <span class="nav-text">Plánovač</span>
+        </a>
+        <div class="nav-divider"></div>
+        <a href="/filter/Vedení" class="nav-item">
+          <span class="nav-icon">👔</span>
+          <span class="nav-text">Vedení</span>
+        </a>
+        <a href="/filter/Trenér" class="nav-item">
+          <span class="nav-icon">🎓</span>
+          <span class="nav-text">Trenér</span>
+        </a>
+        <a href="/filter/Recepce" class="nav-item">
+          <span class="nav-icon">📞</span>
+          <span class="nav-text">Recepce</span>
+        </a>
+        <a href="/filter/Správce" class="nav-item">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">Správce</span>
+        </a>
+        <a href="/filter/Úklid" class="nav-item">
+          <span class="nav-icon">🧹</span>
+          <span class="nav-text">Úklid</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="current-date"><%= new Date().toLocaleDateString('cs-CZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h2 class="page-title">📋 Detail úkolu</h2>
+        </div>
+        <div class="top-bar-right">
+          <button class="btn-icon" onclick="window.history.back()" title="Zpět">
+            ⬅️
+          </button>
+        </div>
+      </header>
+
+      <div class="content-wrapper">
+        <!-- Detail úkolu -->
+        <section class="section">
+          <div class="task-detail-card">
+            <div class="task-detail-header">
+              <div class="task-detail-title-row">
+                <h2 class="task-detail-title"><%= task.title %></h2>
+                <% if (task.assigned_to) { %>
+                  <span class="task-badge task-badge-<%= task.assigned_to.toLowerCase() %>">
+                    <%= task.assigned_to %>
+                  </span>
+                <% } %>
+              </div>
+              
+              <div class="task-detail-meta">
+                <span class="meta-item">
+                  👤 Vytvořil: <strong><%= task.created_by || 'Neznámý' %></strong>
+                </span>
+                <span class="meta-item">
+                  📅 Vytvořeno: <%= new Date(task.created_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                </span>
+                <% if (task.due_date) { %>
+                  <span class="meta-item">
+                    ⏰ Termín: <%= new Date(task.due_date).toLocaleDateString('cs-CZ') %>
+                  </span>
+                <% } %>
+                <% if (task.last_edited_at) { %>
+                  <span class="meta-item">
+                    ✏️ Naposledy upraveno: <%= new Date(task.last_edited_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %>
+                    <% if (task.last_edited_by) { %>
+                      (<%= task.last_edited_by %>)
+                    <% } %>
+                  </span>
+                <% } %>
+              </div>
+            </div>
+
+            <% if (task.description) { %>
+              <div class="task-detail-content">
+                <h4>📝 Popis:</h4>
+                <p><%= task.description %></p>
+              </div>
+            <% } %>
+
+            <div class="task-detail-actions">
+              <button class="btn btn-primary" onclick="toggleEditForm()">
+                ✏️ Upravit úkol
+              </button>
+              <form action="/done/<%= task.id %>" method="POST" style="display: inline;">
+                <button type="submit" class="btn btn-success">✓ Označit jako hotovo</button>
+              </form>
+              <button class="btn btn-secondary" onclick="toggleResponseForm()">
+                💬 Přidat odpověď
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Formulář pro editaci (skrytý) -->
+        <div id="editForm" class="section" style="display: none;">
+          <div class="section-header">
+            <h3 class="section-title">✏️ Upravit úkol</h3>
+            <button class="btn-toggle" onclick="toggleEditForm()">✕</button>
+          </div>
+          
+          <form action="/edit/<%= task.id %>" method="POST" class="task-edit-form">
+            <div class="form-group">
+              <label for="title">Název úkolu *</label>
+              <input 
+                type="text" 
+                name="title" 
+                id="title" 
+                value="<%= task.title %>"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="description">Popis</label>
+              <textarea 
+                name="description" 
+                id="description" 
+                rows="4"
+              ><%= task.description || '' %></textarea>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="assigned_to">Přiřadit komu</label>
+                <select name="assigned_to" id="assigned_to">
+                  <option value="">-- Vyberte --</option>
+                  <option value="Vedení" <%= task.assigned_to === 'Vedení' ? 'selected' : '' %>>👔 Vedení</option>
+                  <option value="Trenér" <%= task.assigned_to === 'Trenér' ? 'selected' : '' %>>🎓 Trenér</option>
+                  <option value="Recepce" <%= task.assigned_to === 'Recepce' ? 'selected' : '' %>>📞 Recepce</option>
+                  <option value="Správce" <%= task.assigned_to === 'Správce' ? 'selected' : '' %>>⚙️ Správce</option>
+                  <option value="Úklid" <%= task.assigned_to === 'Úklid' ? 'selected' : '' %>>🧹 Úklid</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="due_date">Termín</label>
+                <input 
+                  type="date" 
+                  name="due_date" 
+                  id="due_date" 
+                  value="<%= task.due_date || '' %>"
+                >
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="edited_by">Vaše jméno</label>
+              <input 
+                type="text" 
+                name="edited_by" 
+                id="edited_by" 
+                placeholder="Např.: Jan Novák"
+              >
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">💾 Uložit změny</button>
+              <button type="button" class="btn btn-secondary" onclick="toggleEditForm()">Zrušit</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Formulář pro odpověď (skrytý) -->
+        <div id="responseForm" class="section" style="display: none;">
+          <div class="section-header">
+            <h3 class="section-title">💬 Přidat odpověď</h3>
+            <button class="btn-toggle" onclick="toggleResponseForm()">✕</button>
+          </div>
+          
+          <form action="/task/<%= task.id %>/respond" method="POST" class="task-response-form">
+            <div class="form-group">
+              <label for="response_text">Vaše odpověď *</label>
+              <textarea 
+                name="response_text" 
+                id="response_text" 
+                rows="4"
+                placeholder="Např.: Potřebuji upřesnit termín, není k dispozici materiál..."
+                required
+              ></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="author">Vaše jméno *</label>
+              <input 
+                type="text" 
+                name="author" 
+                id="author" 
+                placeholder="Např.: Pavel Svoboda"
+                required
+              >
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">📤 Odeslat odpověď</button>
+              <button type="button" class="btn btn-secondary" onclick="toggleResponseForm()">Zrušit</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Historie úprav -->
+        <% if (edits && edits.length > 0) { %>
+          <section class="section">
+            <div class="section-header">
+              <h3 class="section-title">📜 Historie úprav</h3>
+              <span class="badge-count"><%= edits.length %></span>
+            </div>
+            
+            <div class="edit-history-list">
+              <% edits.forEach((edit, index) => { %>
+                <div class="edit-history-item">
+                  <div class="edit-history-header">
+                    <span class="edit-author">
+                      👤 <%= edit.edited_by %>
+                    </span>
+                    <span class="edit-date">
+                      🕒 <%= new Date(edit.edited_at).toLocaleDateString('cs-CZ', { 
+                        day: 'numeric', 
+                        month: 'long', 
+                        year: 'numeric',
+                        hour: '2-digit', 
+                        minute: '2-digit' 
+                      }) %>
+                    </span>
+                  </div>
+                  
+                  <div class="edit-changes">
+                    <% if (edit.old_title !== edit.new_title) { %>
+                      <div class="edit-change-item">
+                        <strong>📝 Název úkolu</strong>
+                        <span class="old-value"><%= edit.old_title %></span>
+                        <span class="new-value"><%= edit.new_title %></span>
+                      </div>
+                    <% } %>
+                    
+                    <% if (edit.old_description !== edit.new_description) { %>
+                      <div class="edit-change-item">
+                        <strong>📄 Popis</strong>
+                        <span class="old-value"><%= edit.old_description || '(prázdné)' %></span>
+                        <span class="new-value"><%= edit.new_description || '(prázdné)' %></span>
+                      </div>
+                    <% } %>
+                    
+                    <% if (edit.old_assigned_to !== edit.new_assigned_to) { %>
+                      <div class="edit-change-item">
+                        <strong>👥 Přiřazeno</strong>
+                        <span class="old-value"><%= edit.old_assigned_to || '(nikdo)' %></span>
+                        <span class="new-value"><%= edit.new_assigned_to || '(nikdo)' %></span>
+                      </div>
+                    <% } %>
+                    
+                    <% if (edit.old_due_date !== edit.new_due_date) { %>
+                      <div class="edit-change-item">
+                        <strong>📅 Termín</strong>
+                        <span class="old-value"><%= edit.old_due_date ? new Date(edit.old_due_date).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' }) : '(bez termínu)' %></span>
+                        <span class="new-value"><%= edit.new_due_date ? new Date(edit.new_due_date).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' }) : '(bez termínu)' %></span>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <!-- Odpovědi -->
+        <section class="section">
+          <div class="section-header">
+            <h3 class="section-title">💬 Odpovědi a komunikace (<%= responses.length %>)</h3>
+          </div>
+          
+          <% if (responses.length === 0) { %>
+            <div class="empty-state-small">
+              <p>Zatím žádné odpovědi</p>
+            </div>
+          <% } else { %>
+            <div class="responses-list">
+              <% responses.forEach(response => { %>
+                <div class="response-item">
+                  <div class="response-header">
+                    <div style="flex: 1;">
+                      <span class="response-author">
+                        👤 <strong><%= response.author %></strong>
+                        <% if (response.addressed_to) { %>
+                          <span style="color: #6b7280; font-size: 0.85rem;"> → <%= response.addressed_to %></span>
+                        <% } %>
+                      </span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                      <span class="response-date">
+                        <%= new Date(response.created_at).toLocaleDateString('cs-CZ', { 
+                          day: 'numeric', 
+                          month: 'short', 
+                          year: 'numeric',
+                          hour: '2-digit', 
+                          minute: '2-digit' 
+                        }) %>
+                      </span>
+                      <% if (response.confirmed_by) { %>
+                        <span style="color: #10b981; font-size: 0.85rem; font-weight: 600;">✓ Potvrzeno</span>
+                      <% } else { %>
+                        <button 
+                          onclick="confirmResponse(<%= response.id %>, <%= task.id %>)" 
+                          style="background: #667eea; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; white-space: nowrap;"
+                          title="Potvrdit přečtení zprávy"
+                        >
+                          ✓ Potvrdit
+                        </button>
+                      <% } %>
+                    </div>
+                  </div>
+                  <div class="response-content">
+                    <%= response.response_text %>
+                  </div>
+                  <% if (response.confirmed_by) { %>
+                    <div style="margin-top: 8px; color: #6b7280; font-size: 0.8rem; font-style: italic;">
+                      Potvrzeno: <%= response.confirmed_by %> (<%= new Date(response.confirmed_at).toLocaleDateString('cs-CZ', { 
+                        day: 'numeric', 
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      }) %>)
+                    </div>
+                  <% } %>
+                </div>
+              <% }) %>
+            </div>
+          <% } %>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function toggleEditForm() {
+      const form = document.getElementById('editForm');
+      form.style.display = form.style.display === 'none' ? 'block' : 'none';
+      
+      // Zavřít response form pokud je otevřený
+      if (form.style.display === 'block') {
+        document.getElementById('responseForm').style.display = 'none';
+      }
+    }
+
+    function toggleResponseForm() {
+      const form = document.getElementById('responseForm');
+      form.style.display = form.style.display === 'none' ? 'block' : 'none';
+      
+      // Zavřít edit form pokud je otevřený
+      if (form.style.display === 'block') {
+        document.getElementById('editForm').style.display = 'none';
+      }
+    }
+
+    async function confirmResponse(responseId, taskId) {
+      // Detekovat ze které nástěnky přišel uživatel
+      const referer = document.referrer;
+      const isFromEmployeeBoard = referer.includes('/employee-board');
+      const confirmedBy = isFromEmployeeBoard ? 'Zaměstnanci' : 'Vedení';
+      
+      try {
+        const response = await fetch(`/task/response/${responseId}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed_by: confirmedBy })
+        });
+        
+        if (response.ok) {
+          // Reload stránky pro refresh dat
+          location.reload();
+        } else {
+          alert('Chyba při potvrzování zprávy');
+        }
+      } catch (error) {
+        console.error('Chyba při potvrzování zprávy:', error);
+        alert('Nepodařilo se potvrdit zprávu');
+      }
+    }
+
+    // Automaticky scrollovat k diskuzi při načtení stránky
+    window.addEventListener('DOMContentLoaded', function() {
+      const responsesList = document.querySelector('.responses-list');
+      if (responsesList) {
+        // Pokud existují odpovědi, scrollovat k nim
+        setTimeout(() => {
+          responsesList.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 300);
+      }
+    });
+  </script>
+</body>
+</html>
